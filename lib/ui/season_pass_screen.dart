@@ -12,6 +12,7 @@ import '../logic/season_pass_controller.dart';
 import '../logic/shop_session.dart';
 import 'art.dart';
 import 'popups.dart' show featuredNames;
+import 'season_pass_art.dart';
 
 /// Season Pass tokens (season_pass_ui/spec.md §1, Phú).
 abstract final class SpColors {
@@ -390,21 +391,41 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 380;
+    final v = c.phase == SeasonPassPhase.ready ? c.view : null;
     return Material(
       color: SpColors.cream,
-      child: SafeArea(
-        child: Stack(
-          children: [
-            Column(
+      child: Stack(
+        children: [
+          // Phú's room, full screen (BoxFit.cover); the pass sits in a
+          // panel over its empty middle wall.
+          const Positioned.fill(child: SpPic(SpArt.nen, fit: BoxFit.cover)),
+          SafeArea(
+            child: Stack(
               children: [
-                _appBar(),
-                Expanded(child: _body(compact)),
+                Column(
+                  children: [
+                    _appBar(),
+                    Expanded(
+                      child: Container(
+                        key: const Key('season-pass-panel'),
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: SpColors.cream.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _body(compact),
+                      ),
+                    ),
+                    if (v != null) _bottomBar(v),
+                  ],
+                ),
+                if (_toast != null) _toastView(),
+                if (_dialog != _Dialog.none) _dialogView(compact),
               ],
             ),
-            if (_toast != null) _toastView(),
-            if (_dialog != _Dialog.none) _dialogView(compact),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -422,15 +443,32 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
           ),
         ),
         const SizedBox(width: 4),
+        // Season title on Phú's ribbon (pass_banner), green on cream.
         Expanded(
-          child: Text(
-            _seasonName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: SpColors.ink,
+          child: SizedBox(
+            height: 52,
+            child: SpSliced(
+              SpArt.banner,
+              key: const Key('season-pass-banner'),
+              stretch: SpArt.bannerStretch,
+              child: Align(
+                alignment: const Alignment(0, -0.2),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 44),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _seasonName,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: SpColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -489,7 +527,6 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
         _levelBar(v),
         _tabs(v),
         Expanded(child: _tab == 0 ? _rewards(v, compact) : _missions(v)),
-        _bottomBar(v),
       ],
     );
   }
@@ -616,7 +653,7 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
       color: v.ended ? SpColors.disabled.withValues(alpha: 0.3) : null,
       child: Text(
         text,
-        style: const TextStyle(fontSize: 12, color: SpColors.inkSoft),
+        style: const TextStyle(fontSize: 12, color: SpColors.primary),
       ),
     );
   }
@@ -640,7 +677,7 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: SpColors.ink,
+                    color: SpColors.primary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -657,31 +694,36 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: SpColors.inkSoft,
+                      color: SpColors.primary,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 8,
-                width: double.infinity,
-                child: Stack(
-                  children: [
-                    const Positioned.fill(
-                      child: ColoredBox(color: SpColors.barBg),
+            const SizedBox(height: 2),
+            // pass_thanh_nen track, pass_thanh_day fill cut at the
+            // progress inside the track's inner span.
+            SizedBox(
+              key: const Key('season-pass-bar'),
+              height: 14,
+              width: double.infinity,
+              child: Stack(
+                children: [
+                  const Positioned.fill(
+                    child: SpSliced(
+                      SpArt.barTrack,
+                      stretch: SpArt.trackStretch,
                     ),
-                    FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: frac.clamp(0.0, 1.0),
-                      heightFactor: 1,
-                      child: const ColoredBox(color: SpColors.primary),
+                  ),
+                  Positioned.fill(
+                    child: SpSliced(
+                      SpArt.barFill,
+                      key: const Key('season-pass-bar-fill'),
+                      stretch: SpArt.fillStretch,
+                      clipRight: spFillClip(frac),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -695,39 +737,51 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
       child: InkWell(
         key: Key('season-pass-tab-$i'),
         onTap: () => setState(() => _tab = i),
-        child: Container(
+        // pass_tab: its green left half is the open tab, the cream right
+        // half the other one.
+        child: SizedBox(
           height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: _tab == i ? SpColors.primary : Colors.transparent,
-                width: 3,
-              ),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: _tab == i ? SpColors.primary : SpColors.inkSoft,
+          child: SpSliced(
+            SpArt.tabs,
+            half: _tab == i ? 0 : 1,
+            stretch: SpArt.tabStretch,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _tab == i ? Colors.white : SpColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (dot) ...[const SizedBox(width: 4), const _Dot(size: 8)],
+                  ],
                 ),
               ),
-              if (dot) ...[const SizedBox(width: 4), const _Dot(size: 8)],
-            ],
+            ),
           ),
         ),
       ),
     );
+    // Phú 1/11: thinner side margins at 360 so the ornament shows.
+    final gap = MediaQuery.sizeOf(context).width <= 360 ? 2.0 : 8.0;
     return Row(
       children: [
+        SizedBox(width: gap),
         tab(0, t.get('sp_tab_rewards'), v.claimables.isNotEmpty),
         // Missions are completed and paid by the server: nothing waits.
         tab(1, t.get('sp_tab_missions'), false),
+        SizedBox(width: gap),
       ],
     );
   }
@@ -796,14 +850,14 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
               : null,
         ),
         SizedBox(
-          height: 20 + 2 * (cell + 36) + 8,
+          height: _badge + 2 * (cell + 36) + 8,
           child: Row(
             children: [
               SizedBox(
                 width: labelW,
                 child: Column(
                   children: [
-                    const SizedBox(height: 20),
+                    const SizedBox(height: _badge),
                     rowLabel(t.get('sp_row_free'), SpColors.primary),
                     const SizedBox(height: 8),
                     rowLabel(t.get('sp_row_premium'), const Color(0xFFB07A10)),
@@ -847,21 +901,35 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
     );
   }
 
+  /// Tier badge row (pass_huy_hieu_bac).
+  static const _badge = 24.0;
+
   Widget _tierColumn(SeasonPassView v, int tier, double cell, double icon) {
     final reached = v.reached(tier);
     return Column(
       children: [
-        SizedBox(
-          height: 20,
-          child: Center(
-            child: Text(
-              '$tier',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: reached ? SpColors.primary : SpColors.inkSoft,
+        // Tier number in pass_huy_hieu_bac.
+        SizedBox.square(
+          dimension: _badge,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: reached ? 1 : 0.6,
+                  child: const SpPic(SpArt.tierBadge, fit: BoxFit.contain),
+                ),
               ),
-            ),
+              Text(
+                '$tier',
+                key: Key('season-pass-tier-$tier'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: reached ? SpColors.primary : SpColors.inkSoft,
+                ),
+              ),
+            ],
           ),
         ),
         _cellWithButton(v, tier, SpTrack.free, cell, icon),
@@ -901,24 +969,24 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
     final busy = c.pending.contains(SeasonPassController.key(tier, track));
     final locked = track == SpTrack.premium && !v.status.premium;
     final premium = track == SpTrack.premium;
-    Widget face = Container(
+    // Phú 1/11: the pass_o_khoa chip is only for FREE cells at tiers not
+    // reached yet; pass_o_cao_cap_khoa already carries its own lock.
+    final notReached = !premium && !claimed && tier > v.tier;
+    // Phú's cells: pass_o_thuong (free), pass_o_cao_cap (premium bought),
+    // pass_o_cao_cap_khoa (premium not bought).
+    final bg = !premium
+        ? SpArt.cellFree
+        : locked
+        ? SpArt.cellPremiumLocked
+        : SpArt.cellPremium;
+    Widget face = SizedBox(
+      key: Key('season-pass-face-${track.json}-$tier'),
       width: cell,
       height: cell,
-      decoration: BoxDecoration(
-        color: claimable ? SpColors.cream : Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: claimable
-              ? SpColors.primary
-              : premium
-              ? SpColors.premium
-              : const Color(0xFFE6DED6),
-          width: claimable || premium ? 2 : 1,
-        ),
-      ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
+          Positioned.fill(child: SpPic(bg)),
           if (parts.length > 1)
             Positioned(
               left: cell * 0.12,
@@ -931,54 +999,73 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
           if (parts.isNotEmpty)
             Center(child: SpRewardIcon(parts.first, size: icon)),
           if (parts.isNotEmpty && parts.first.qty.isNotEmpty)
+            // Phú 1/11: inside the frame, 6 dp above the bottom edge, with
+            // a 1 dp outline (white on the green text; green round the
+            // white text of the pink cell, where white would not show).
             Positioned(
-              right: 4,
-              bottom: 2,
-              child: Text(
-                parts.first.qty,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: SpColors.ink,
-                  shadows: [Shadow(color: Colors.white, blurRadius: 3)],
-                ),
+              key: Key('season-pass-qty-${track.json}-$tier'),
+              right: 6,
+              bottom: 6,
+              child: Stack(
+                children: [
+                  Text(
+                    parts.first.qty,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      foreground: Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 2
+                        ..strokeJoin = StrokeJoin.round
+                        ..color = premium ? SpColors.primary : Colors.white,
+                    ),
+                  ),
+                  Text(
+                    parts.first.qty,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      // White on the pink premium cell, green on cream.
+                      color: premium ? Colors.white : SpColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          if (locked)
+          if (notReached)
             Positioned(
               top: 3,
               right: 3,
-              child: Container(
-                key: const Key('season-pass-lock-chip'),
+              child: const SizedBox(
+                key: Key('season-pass-lock-chip'),
                 width: 18,
                 height: 18,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: SpColors.primary,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: SpColors.cream, width: 1.5),
-                ),
-                child: const Icon(
-                  Icons.lock_rounded,
-                  size: 11,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          if (claimed)
-            const Positioned(
-              right: -4,
-              top: -4,
-              child: Icon(
-                Icons.check_circle_rounded,
-                size: 18,
-                color: SpColors.primary,
+                child: SpPic(SpArt.lock, fit: BoxFit.contain),
               ),
             ),
         ],
       ),
     );
-    if (claimed) face = Opacity(opacity: 0.5, child: face);
+    if (claimed) {
+      // Claimed: the cell at 50% under Phú's pass_da_nhan.
+      face = SizedBox(
+        width: cell,
+        height: cell,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Opacity(opacity: 0.5, child: face),
+            SizedBox.square(
+              key: Key('season-pass-claimed-${track.json}-$tier'),
+              dimension: cell * 0.7,
+              child: const SpPic(SpArt.claimed, fit: BoxFit.contain),
+            ),
+          ],
+        ),
+      );
+    }
     if (claimable && !busy) {
       face = AnimatedBuilder(
         animation: _pulse,
@@ -1017,10 +1104,8 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
           SizedBox(
             height: 28,
             child: claimable || busy
-                ? _pill(
+                ? _artPill(
                     t.get('sp_claim'),
-                    height: 28,
-                    fontSize: 12,
                     busy: busy,
                     onTap: () => _claim(tier, track),
                     key: Key('season-pass-claim-${track.json}-$tier'),
@@ -1153,88 +1238,101 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
       key: Key('season-pass-mission-${m.key}'),
       height: 72,
       margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: 40,
-            child: Image.asset(
-              '$_img$art',
-              key: Key('season-pass-mission-art-${m.key}'),
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => fb,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14, color: SpColors.ink),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: m.target == 0 ? 0 : st.current / m.target,
-                          minHeight: 4,
-                          backgroundColor: SpColors.barBg,
-                          color: SpColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      t.get('sp_mission_progress', {
-                        'cur': coinFull(st.current),
-                        'target': coinFull(m.target),
-                      }),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: SpColors.inkSoft,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                t.get('sp_points', {'n': coinFull(m.xp)}),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: SpColors.primary,
-                ),
-              ),
-              if (st.done)
-                Text(
-                  t.get('sp_claimed'),
-                  style: const TextStyle(fontSize: 12, color: SpColors.inkSoft),
-                ),
-            ],
-          ),
-        ],
+      // pass_the_nhiem_vu, sliced horizontally.
+      child: SpSliced(
+        SpArt.missionCard,
+        stretch: SpArt.cardStretch,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: _missionRow(st, title, art, fb),
+        ),
       ),
     );
     return st.done ? Opacity(opacity: 0.5, child: card) : card;
+  }
+
+  Widget _missionRow(
+    SeasonPassMissionState st,
+    String title,
+    String art,
+    Widget fb,
+  ) {
+    final m = st.mission;
+    return Row(
+      children: [
+        SizedBox.square(
+          dimension: 40,
+          child: Image.asset(
+            '$_img$art',
+            key: Key('season-pass-mission-art-${m.key}'),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => fb,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, color: SpColors.primary),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: m.target == 0 ? 0 : st.current / m.target,
+                        minHeight: 4,
+                        backgroundColor: SpColors.barBg,
+                        color: SpColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    t.get('sp_mission_progress', {
+                      'cur': coinFull(st.current),
+                      'target': coinFull(m.target),
+                    }),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: SpColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              t.get('sp_points', {'n': coinFull(m.xp)}),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: SpColors.primary,
+              ),
+            ),
+            if (st.done)
+              Text(
+                t.get('sp_claimed'),
+                style: const TextStyle(fontSize: 12, color: SpColors.primary),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _bottomBar(SeasonPassView v) {
@@ -1247,6 +1345,7 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          color: SpColors.cream,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: SpColors.primary, width: 2),
         ),
@@ -1260,12 +1359,51 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
         ),
       );
     } else if (v.canBuy) {
-      child = _pill(
-        t.get('sp_buy_button', {'n': coinFull(v.config.premiumPrice)}),
+      // pass_nut_mua_cao_cap; the words drawn here, white on pink.
+      child = SizedBox(
         height: 48,
-        busy: c.buying,
-        onTap: _openBuy,
-        key: const Key('season-pass-buy'),
+        child: SpSliced(
+          SpArt.buyButton,
+          stretch: SpArt.buyStretch,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const Key('season-pass-buy'),
+              customBorder: const StadiumBorder(),
+              onTap: c.buying ? null : _openBuy,
+              child: Center(
+                child: c.buying
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 40),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            t.get('sp_buy_button', {
+                              'n': coinFull(v.config.premiumPrice),
+                            }),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              shadows: [
+                                Shadow(color: Color(0x66000000), blurRadius: 2),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
       );
     } else {
       child = null;
@@ -1274,10 +1412,6 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
     return Container(
       height: 72,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: const BoxDecoration(
-        color: SpColors.cream,
-        border: Border(top: BorderSide(color: Color(0xFFEDE3D3))),
-      ),
       child: SizedBox(width: double.infinity, child: child),
     );
   }
@@ -1322,6 +1456,47 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
                       fontSize: fontSize,
                       fontWeight: FontWeight.w700,
                       color: outlined ? SpColors.primary : Colors.white,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// 'Nhận' (Phú 1/11): pass_nut_mua_cao_cap scaled down, white text.
+  Widget _artPill(
+    String label, {
+    required VoidCallback? onTap,
+    bool busy = false,
+    Key? key,
+  }) => SizedBox(
+    height: 28,
+    child: InkWell(
+      key: key,
+      onTap: busy ? null : onTap,
+      child: SpSliced(
+        SpArt.buyButton,
+        stretch: SpArt.buyStretch,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            widthFactor: 1,
+            child: busy
+                ? const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
                   ),
           ),
@@ -1548,17 +1723,23 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
           child: Center(
             child: GestureDetector(
               onTap: () {},
-              child: Container(
+              // Phú 1/11: dialogs on pass_the_nhiem_vu as a 9-slice; the
+              // bottom padding keeps the buttons above its rose.
+              child: SizedBox(
                 key: Key('season-pass-dialog-${_dialog.name}'),
                 width: compact ? 296 : 312,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: content,
+                child: SpSliced(
+                  SpArt.missionCard,
+                  stretch: SpArt.cardStretch,
+                  vstretch: SpArt.cardVStretch,
+                  scale: SpArt.dialogScale,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 64),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: content,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1571,3 +1752,13 @@ class _SeasonPassScreenState extends State<SeasonPassScreen>
 
 /// Short names for the two tracks inside this file.
 typedef SpTrack = SeasonPassTrack;
+
+/// Right edge (0..1 of the bar) of the progress fill at [frac]: the fill
+/// grows over pass_thanh_nen's inner span, whole at 100%.
+double spFillClip(double frac) {
+  final f = frac.clamp(0.0, 1.0);
+  if (f >= 1) return 1;
+  if (f <= 0) return 0;
+  return SpArt.trackInnerLeft +
+      f * (SpArt.trackInnerRight - SpArt.trackInnerLeft);
+}

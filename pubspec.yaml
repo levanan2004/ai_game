@@ -87,6 +87,8 @@ flutter:
     - assets/images/pots/
     # Pot cupboard frame, repeating shelf row, item-detail frame.
     - assets/images/ui/
+    # Season Pass skin, mùa Tri ân (Phú 31/10).
+    - assets/images/season_pass/
     - assets/images/papers/
     - assets/images/ribbons/
     - assets/images/upgrades/

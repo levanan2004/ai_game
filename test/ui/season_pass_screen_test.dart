@@ -4,6 +4,7 @@ import 'package:ai_game/logic/season_pass.dart';
 import 'package:ai_game/logic/season_pass_controller.dart';
 import 'package:ai_game/logic/shop_session.dart';
 import 'package:ai_game/logic/wallet.dart';
+import 'package:ai_game/ui/season_pass_art.dart';
 import 'package:ai_game/ui/season_pass_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -306,7 +307,7 @@ void main() {
     }
   });
 
-  testWidgets('premium lock is an 18dp corner chip; claim all waits', (
+  testWidgets('lock chip: 18dp, free cells not reached only; claim all waits', (
     t,
   ) async {
     final r = setUp_(xp: 650);
@@ -317,20 +318,48 @@ void main() {
       'claimed': ['free_${d['tier']}'],
     };
     await pumpScreen(t, r.s, const Size(360, 640));
-    final chip = find.byKey(const Key('season-pass-lock-chip')).first;
-    expect(t.getSize(chip), const Size(18, 18));
-    final deco = t.widget<Container>(chip).decoration! as BoxDecoration;
-    expect(deco.shape, BoxShape.circle);
-    expect(deco.color, const Color(0xFF3F7F52));
-    expect(deco.border, Border.all(color: const Color(0xFFFFF6E3), width: 1.5));
-    final lock = t.widget<Icon>(
-      find.descendant(of: chip, matching: find.byType(Icon)),
+    // Phú 1/11: never on premium cells (pass_o_cao_cap_khoa has its lock).
+    final v = r.s.seasonPass.view!;
+    for (var tier = 1; tier <= v.config.tiers.length; tier++) {
+      final premiumFace = find.byKey(Key('season-pass-face-premium-$tier'));
+      if (premiumFace.evaluate().isEmpty) continue;
+      expect(
+        find.descendant(
+          of: premiumFace,
+          matching: find.byKey(const Key('season-pass-lock-chip')),
+        ),
+        findsNothing,
+      );
+    }
+    final reached = find.descendant(
+      of: find.byKey(const Key('season-pass-face-free-1')),
+      matching: find.byKey(const Key('season-pass-lock-chip')),
     );
-    expect(lock.icon, Icons.lock_rounded);
-    expect(lock.size, 11);
-    expect(lock.color, Colors.white);
-    expect(
+    expect(v.tier, greaterThanOrEqualTo(1));
+    expect(reached, findsNothing);
+    final chip = find.byKey(const Key('season-pass-lock-chip')).first;
+    final owner = find.ancestor(
+      of: chip,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('season-pass-face-'),
+      ),
+    );
+    final ownerKey = (t.widget(owner.first).key as ValueKey<String>).value;
+    expect(ownerKey, startsWith('season-pass-face-free-'));
+    expect(int.parse(ownerKey.split('-').last), greaterThan(v.tier));
+    expect(t.getSize(chip), const Size(18, 18));
+    // Phú's small lock (pass_o_khoa), not a drawn icon.
+    final lock = t.widget<Image>(
       find.descendant(of: chip, matching: find.byType(Image)),
+    );
+    expect(
+      (lock.image as AssetImage).assetName,
+      'assets/images/season_pass/pass_o_khoa.webp',
+    );
+    expect(
+      find.descendant(of: chip, matching: find.byType(Icon)),
       findsNothing,
     );
     final cell = find.ancestor(of: chip, matching: find.byType(Stack)).first;
@@ -393,5 +422,139 @@ void main() {
     expect(find.byKey(const Key('season-pass-error')), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);
     expect(find.textContaining('Cấp'), findsNothing);
+  });
+
+  String assetOf(WidgetTester t, Finder f) =>
+      (t.widget<Image>(f).image as AssetImage).assetName;
+
+  testWidgets('Phú pass skin: cells, badge, claimed overlay, bar fill', (
+    t,
+  ) async {
+    final r = setUp_(xp: 650, claimed: const {'free_1': 1});
+    await pumpScreen(t, r.s, const Size(360, 640));
+    Finder pic(String key) =>
+        find.descendant(of: find.byKey(Key(key)), matching: find.byType(Image));
+    expect(
+      assetOf(t, pic('season-pass-face-free-2').first),
+      'assets/images/season_pass/pass_o_thuong.webp',
+    );
+    expect(
+      assetOf(t, pic('season-pass-face-premium-2').first),
+      'assets/images/season_pass/pass_o_cao_cap_khoa.webp',
+    );
+    expect(
+      assetOf(t, pic('season-pass-claimed-free-1')),
+      'assets/images/season_pass/pass_da_nhan.webp',
+    );
+    expect(find.byKey(const Key('season-pass-tier-3')), findsOneWidget);
+    expect(find.byKey(const Key('season-pass-banner')), findsOneWidget);
+    expect(find.byKey(const Key('season-pass-bar')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('premium bought: pink premium cells', (t) async {
+    final r = setUp_(xp: 650, premium: true);
+    await pumpScreen(t, r.s, const Size(393, 852));
+    expect(
+      assetOf(
+        t,
+        find
+            .descendant(
+              of: find.byKey(const Key('season-pass-face-premium-2')),
+              matching: find.byType(Image),
+            )
+            .first,
+      ),
+      'assets/images/season_pass/pass_o_cao_cap.webp',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('season-pass-face-premium-2')),
+        matching: find.byKey(const Key('season-pass-lock-chip')),
+      ),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('season-pass-bought')), findsOneWidget);
+  });
+
+  testWidgets('quantity: 6dp inside the bottom edge, 1dp outline', (t) async {
+    final r = setUp_(xp: 650);
+    await pumpScreen(t, r.s, const Size(360, 640));
+    for (final track in ['free', 'premium']) {
+      final qty = find.byKey(Key('season-pass-qty-$track-2'));
+      expect(qty, findsOneWidget);
+      final face = t.getRect(find.byKey(Key('season-pass-face-$track-2')));
+      final box = t.getRect(qty);
+      expect(box.bottom, closeTo(face.bottom - 6, 0.5));
+      expect(box.right, closeTo(face.right - 6, 0.5));
+      final texts = t
+          .widgetList<Text>(
+            find.descendant(of: qty, matching: find.byType(Text)),
+          )
+          .toList();
+      expect(texts, hasLength(2));
+      final stroke = texts.first.style!.foreground!;
+      expect(stroke.style, PaintingStyle.stroke);
+      expect(stroke.strokeWidth, 2); // 1 dp outside the glyph
+      expect(
+        stroke.color.toARGB32(),
+        (track == 'free' ? Colors.white : SpColors.primary).toARGB32(),
+      );
+    }
+  });
+
+  testWidgets('Nhận uses the buy-button art; dialogs use the card 9-slice', (
+    t,
+  ) async {
+    final r = setUp_(xp: 650);
+    await pumpScreen(t, r.s, const Size(360, 640));
+    final claim = find.byKey(const Key('season-pass-claim-free-1'));
+    expect(claim, findsOneWidget);
+    final art = t.widget<SpSliced>(
+      find.descendant(of: claim, matching: find.byType(SpSliced)),
+    );
+    expect(art.asset, SpArt.buyButton);
+    expect(t.getSize(claim).height, 28);
+    final label = t.widget<Text>(
+      find.descendant(of: claim, matching: find.byType(Text)),
+    );
+    expect(label.style!.color, Colors.white);
+    await t.tap(find.byKey(const Key('season-pass-cell-free-2')));
+    await t.pump();
+    final dialog = find.byKey(const Key('season-pass-dialog-detail'));
+    expect(dialog, findsOneWidget);
+    final card = t.widget<SpSliced>(
+      find.descendant(of: dialog, matching: find.byType(SpSliced)).first,
+    );
+    expect(card.asset, SpArt.missionCard);
+    expect(card.vstretch, SpArt.cardVStretch);
+    expect(t.takeException(), isNull);
+  });
+
+  test('bar fill: grows over the track\'s inner span, whole at 100%', () {
+    expect(spFillClip(0), 0);
+    expect(spFillClip(1), 1);
+    expect(spFillClip(0.5), closeTo((38 / 519 + 482 / 519) / 2, 1e-9));
+    expect(spFillClip(2), 1);
+  });
+
+  test('every Season Pass skin file is in the repo', () {
+    for (final f in [
+      SpArt.nen,
+      SpArt.banner,
+      SpArt.cellFree,
+      SpArt.cellPremium,
+      SpArt.cellPremiumLocked,
+      SpArt.claimed,
+      SpArt.lock,
+      SpArt.tierBadge,
+      SpArt.barTrack,
+      SpArt.barFill,
+      SpArt.buyButton,
+      SpArt.missionCard,
+      SpArt.tabs,
+    ]) {
+      expect(File(f).existsSync(), isTrue, reason: f);
+    }
   });
 }
