@@ -10,6 +10,7 @@ import '../logic/price_format.dart';
 import '../logic/season_pass.dart';
 import '../logic/season_pass_controller.dart';
 import '../logic/shop_session.dart';
+import 'art.dart';
 import 'popups.dart' show featuredNames;
 
 /// Season Pass tokens (season_pass_ui/spec.md §1, Phú).
@@ -95,7 +96,8 @@ List<SpRewardPart> spRewardParts(
         out.add(
           SpRewardPart(
             t.get('sp_reward_giotHoa', {'n': coinFull(n)}),
-            '${_img}ui/giot_hoa.webp',
+            // The pet gift drop's own art (Art.pet(giftDrop)), not a new file.
+            Art.pet(giftDrop),
             '×$n',
           ),
         );
