@@ -88,12 +88,20 @@ double worldChatTickerTop(ShopSession s, BuildContext context) {
       4;
 }
 
-/// Weather pill: 8 dp from the left edge (Phú 31/10).
-const weatherPillLeft = 8.0;
+/// Top of the shop scene image (ShopScene._shopBg: wall, window and
+/// counter from frame y 44).
+const double weatherPillTop = 64;
 
-/// Weather pill: 6 dp under the [TopBar] (56 dp + the frame's top inset).
-double weatherPillTop(BuildContext context) =>
-    56 + (FrameMetrics.maybeOf(context)?.topInset ?? 0) + 6;
+/// Weather pill (Phú, final; y 64 on 1/11 = 8 dp below the 56 dp top bar),
+/// 8 dp from the left; while the Sổ tay button shows, 8 dp right of it on the
+/// same row (centred on the 44 dp button).
+Offset weatherPillOffset(ShopSession s) {
+  if (!s.notebookUnlocked) return const Offset(8, weatherPillTop);
+  return Offset(
+    notebookButtonLeft + 44 + 8,
+    notebookButtonTop(s) + (44 - WeatherPill.height) / 2,
+  );
+}
 
 double notebookButtonTop(ShopSession s) {
   if (s.incomingSameDay == null) return 56;
@@ -262,12 +270,11 @@ class _MainShopOverlayState extends State<MainShopOverlay> {
               ),
             ),
           Positioned.fill(child: ShopShelfLayer(session: s)),
-          // 24 dp weather pill top-left of the scene: 8 dp from the left
-          // edge, 6 dp under the resource bar, over the window frame (Phú).
+          // 24 dp weather pill (Phú, final): see [weatherPillOffset].
           if (WeatherPill.visible(s) && !placing)
             Positioned(
-              left: weatherPillLeft,
-              top: weatherPillTop(context),
+              left: weatherPillOffset(s).dx,
+              top: weatherPillOffset(s).dy,
               child: WeatherPill(
                 session: s,
                 onTap: s.state.phase == DayPhase.preparing

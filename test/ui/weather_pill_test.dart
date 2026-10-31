@@ -6,8 +6,8 @@ import '../helpers.dart';
 import '../logic/weather_test.dart';
 
 void main() {
-  testWidgets('weather pill: top-left, 8 dp from the edge, 6 dp under the '
-      'resource bar (Phú 31/10)', (tester) async {
+  testWidgets('weather pill: 8 dp from the scene image top and left; '
+      'right of Sổ tay when it shows (Phú, final)', (tester) async {
     final s = newSession(data: weatherData(), saveSeed: 77);
     var day = 1;
     while (s.weatherOn(day) == null || s.weatherOn(day)!.isNormal) {
@@ -30,7 +30,22 @@ void main() {
     await tester.pump();
     final pill = find.byKey(const Key('weather-pill'));
     expect(pill, findsOneWidget);
-    expect(tester.getTopLeft(pill), const Offset(8, 56 + 6.0));
+    expect(tester.getTopLeft(pill), const Offset(8, 56 + 8.0));
+    // Sổ tay unlocked: same row, 8 dp right of its 44 dp button.
+    s.state.lifetimeGreat = 9999;
+    while (!s.notebookUnlocked ||
+        s.weatherOn(day) == null ||
+        s.weatherOn(day)!.isNormal) {
+      day++;
+      s.state.day = day;
+      expect(day, lessThan(800), reason: 'no unlocked weather day');
+    }
+    s.notifyListeners();
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.byKey(const Key('weather-pill'))),
+      Offset(8 + 44 + 8.0, notebookButtonTop(s) + (44 - 24) / 2),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }
