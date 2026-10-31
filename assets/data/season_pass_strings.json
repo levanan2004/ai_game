@@ -146,5 +146,9 @@
   "sp_reward_petItem": "{ten}",
   "pet_item_no_co_vai": "Nơ cổ vải",
   "sp_claim_flagged": "Tài khoản đang được kiểm tra nên tạm chưa nhận quà được. Quà vẫn giữ nguyên, kiểm tra xong là nhận được ngay nhé.",
-  "sp_claim_sent_to_mail": "Quà đã nhận sẽ gửi vào Thư, mở Thư để lấy nhé."
+  "sp_claim_sent_to_mail": "Quà đã nhận sẽ gửi vào Thư, mở Thư để lấy nhé.",
+  "sp_frame_khung_avatar_sp_tri_an_2011_thuong_name": "Khung Tri ân",
+  "sp_frame_khung_avatar_sp_tri_an_2011_thuong_desc": "Khung avatar mùa Tri ân 20/11, dành cho chủ tiệm đã đi hết chặng mùa này.",
+  "sp_frame_khung_avatar_sp_tri_an_2011_hiem_name": "Khung Tri ân · Trang vở",
+  "sp_frame_khung_avatar_sp_tri_an_2011_hiem_desc": "Khung hiếm có sổ, bút và hoa, gửi lời cảm ơn tới người đã dạy mình. Chỉ có trong mùa Tri ân 20/11."
 }

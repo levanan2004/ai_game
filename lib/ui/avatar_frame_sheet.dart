@@ -54,7 +54,6 @@ abstract final class FrameText {
     _ => id,
   };
 
-  /// How a locked frame opens ("Mở ở VIP 3", "Sự kiện Tết", ...).
   /// A Season Pass frame: "Khung avatar {tenMua}" and "Quà cấp {x}"
   /// (season_pass_strings.json); null for any other frame.
   static (String, String)? pass(ShopSession s, AvatarFrameDef f) {
@@ -62,13 +61,26 @@ abstract final class FrameText {
     if (f.passTheme.isEmpty || sp == null) return null;
     final t = s.data.seasonPassText ?? SeasonPassText.empty;
     final theme = sp.themes[f.passTheme];
-    final name = t.get('sp_reward_khungAvatar', {
-      'tenMua': theme == null ? '' : t.get(theme.nameKey),
-    });
+    // Nhất's own name for this frame (sp_frame_{id}_name), else the label.
+    final own = 'sp_frame_${f.id}_name';
+    final name = t.has(own)
+        ? t.get(own)
+        : t.get('sp_reward_khungAvatar', {
+            'tenMua': theme == null ? '' : t.get(theme.nameKey),
+          });
     final tier = sp.tierGranting(f.id, f.passTheme);
     return (name, tier == null ? '' : t.get('sp_reward_header', {'x': tier}));
   }
 
+  /// Nhất's description of a Season Pass frame (sp_frame_{id}_desc); empty
+  /// for any other frame or when the text has none.
+  static String passDesc(ShopSession s, AvatarFrameDef f) {
+    if (f.passTheme.isEmpty) return '';
+    final t = s.data.seasonPassText ?? SeasonPassText.empty;
+    return t.get('sp_frame_${f.id}_desc');
+  }
+
+  /// How a locked frame opens ("Mở ở VIP 3", "Sự kiện Tết", ...).
   static String locked(AvatarFrameDef f) => switch (f.source) {
     FrameOrigin.vip =>
       f.vipLevel == null ? lockedVip(0) : lockedVip(f.vipLevel!),
@@ -204,6 +216,19 @@ class AvatarFrameSheet extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (FrameText.passDesc(session, sel).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          FrameText.passDesc(session, sel),
+                          key: const Key('frame-sheet-desc'),
+                          textAlign: TextAlign.center,
+                          style: AppText.caption(
+                            size: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 8),
                   Flexible(

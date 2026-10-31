@@ -292,13 +292,22 @@ void main() {
     final s = newSession();
     final c = s.e.avatarFrames;
     expect(FrameText.pass(s, c.byId('khung_avatar_sp_tri_an_2011_thuong')!), (
-      'Khung avatar Tri ân 20/11',
+      'Khung Tri ân',
       'Quà cấp 30',
     ));
     expect(FrameText.pass(s, c.byId('khung_avatar_sp_tri_an_2011_hiem')!), (
-      'Khung avatar Tri ân 20/11',
+      'Khung Tri ân · Trang vở',
       'Quà cấp 22',
     ));
     expect(FrameText.pass(s, c.byId('la_non')!), isNull);
+    expect(
+      FrameText.passDesc(s, c.byId('khung_avatar_sp_tri_an_2011_hiem')!),
+      startsWith('Khung hiếm có sổ, bút và hoa'),
+    );
+    expect(FrameText.passDesc(s, c.byId('la_non')!), '');
+    expect(
+      s.skins.byId('skin_quay_tri_an_2011')!.desc,
+      startsWith('Quầy tiệm có bó cẩm chướng, bảng phấn'),
+    );
   });
 }
