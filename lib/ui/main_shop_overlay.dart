@@ -23,6 +23,7 @@ import 'pot_place_mode.dart';
 import 'pot_popup.dart';
 import 'pot_shop_hint.dart';
 import 'shop_shelf_layer.dart';
+import 'dat_hoa_truoc_screen.dart';
 import 'season_pass_screen.dart' show SeasonPassButton;
 import 'so_tay_screen.dart' show NotebookButton, mapNotebookRow;
 import 'tutorial_overlay.dart';
@@ -493,6 +494,24 @@ class _MainShopOverlayState extends State<MainShopOverlay> {
                 child: child!,
               ),
               child: SeasonPassButton(session: s),
+            ),
+          // Đặt hoa trước (spec "Lối vào"): 48dp "Đơn hẹn" beside Season
+          // Pass (in its place when the season has no pass).
+          if (!placing)
+            ListenableBuilder(
+              listenable: Listenable.merge([s.chat, s.seasonPass]),
+              builder: (context, child) => AnimatedPositioned(
+                key: const Key('dht-button-slot'),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                left:
+                    notebookButtonLeft -
+                    2 +
+                    (s.seasonPass.entryVisible ? SeasonPassButton.size + 8 : 0),
+                top: notebookButtonTop(s) + (s.notebookUnlocked ? 44 + 8 : 0),
+                child: child!,
+              ),
+              child: DhtButton(session: s),
             ),
           if (_basketOpen)
             Positioned.fill(

@@ -439,6 +439,7 @@ class GameState {
     this.rankSeen = 1,
     Map<String, int>? shipperLevels,
     this.ordersFromDay = 0,
+    this.dhtAck = 0,
     this.musicOn = true,
     this.sfxOn = true,
     this.ownerAvatar = defaultOwnerAvatar,
@@ -584,6 +585,9 @@ class GameState {
 
   /// First morning online orders appear. 0 = no shipper hired yet.
   int ordersFromDay;
+
+  /// Đặt hoa trước: last server coin event (seq) already in [money].
+  int dhtAck;
 
   /// Background music switch (spec_cai_dat.md). Default on.
   bool musicOn;
@@ -842,6 +846,7 @@ class GameState {
     'rankSeen': rankSeen,
     'shipperLevels': shipperLevels,
     'ordersFromDay': ordersFromDay,
+    'dhtAck': dhtAck,
     'musicOn': musicOn,
     'sfxOn': sfxOn,
     'ownerAvatar': ownerAvatar,
@@ -948,6 +953,7 @@ class GameState {
             e.key as String: (e.value as num).toInt(),
         },
         ordersFromDay: (j['ordersFromDay'] as num?)?.toInt() ?? 0,
+        dhtAck: (j['dhtAck'] as num?)?.toInt() ?? 0,
         musicOn: j['musicOn'] != false,
         sfxOn: j['sfxOn'] != false,
         ownerAvatar:

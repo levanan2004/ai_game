@@ -4148,5 +4148,139 @@
       "note": "Hết mùa: server tự gửi mọi quà đã đủ cấp mà chưa nhận vào Thư, hạn nhận 7 ngày; quà nhánh Pha lê chỉ gửi nếu đã mua; tiến độ/XP không chuyển sang mùa sau.",
       "mailExpireDays": 7
     }
+  },
+  "datHoaTruoc": {
+    "unlock": {
+      "rule": "shopRankAndShipper",
+      "minShopRank": 5,
+      "minShippers": 1,
+      "minDay": 7,
+      "_note": "Cần ≥1 shipper (đã mở delivery), hạng tiệm ≥5 và ngày game ≥7. Ngày 6 hiện thẻ giới thiệu."
+    },
+    "perDay": {
+      "base": 1,
+      "perShipper": 1,
+      "cap": 3,
+      "maxActive": 5,
+      "_formula": "slot nhận mới mỗi sáng = min(cap, base + perShipper*(số shipper-1)). maxActive = tổng đơn đặt trước đang chờ giao (mọi ngày) tối đa 5."
+    },
+    "leadTime": {
+      "minDays": 1,
+      "maxDays": 3,
+      "windows": [
+        {
+          "id": "sang",
+          "fromHour": 9,
+          "toHour": 11
+        },
+        {
+          "id": "trua",
+          "fromHour": 11,
+          "toHour": 14
+        },
+        {
+          "id": "chieu",
+          "fromHour": 14,
+          "toHour": 17
+        },
+        {
+          "id": "toi",
+          "fromHour": 17,
+          "toHour": 20
+        }
+      ],
+      "windowWeights": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "_note": "Khách hẹn ngày giao (ngày+1..+3) và 1 khung 3 giờ game (= 60 s thật). Giao trong khung = đúng hẹn."
+    },
+    "bouquet": {
+      "stemRange": [
+        8,
+        15
+      ],
+      "premiumWrapChance": 0.3,
+      "_note": "Bó to hơn đơn online thường (5-10); tổng không vượt bouquet.maxStems."
+    },
+    "payment": {
+      "depositFraction": 0.3,
+      "depositPaidAt": "accept",
+      "remainderPaidAt": "handOver",
+      "_formula": "tổng = roundTo1000(bouquetPrice*tier.payFactor*onlinePriceMultiplier) + deliveryFee + tip. Cọc = roundTo1000(0.3 * bouquetPrice*onlinePriceMultiplier) trả ngay khi nhận đơn; phần còn lại trả lúc giao."
+    },
+    "onTime": {
+      "tipMultiplier": 1.15,
+      "earlyHours": 1,
+      "earlyTipMultiplier": 1.0,
+      "reviewBonusTier": 0,
+      "_note": "Giao trong khung: tip × 1.15 (vẫn chịu trần tip 1.35 chung). Giao sớm hơn khung ≤1 giờ: nhận đủ nhưng tip ×1.0. Sớm hơn nữa: không cho giao (shipper chờ)."
+    },
+    "late": {
+      "graceHours": 1,
+      "graceTipMultiplier": 0.5,
+      "graceReview": "okay",
+      "lateBeyondGrace": {
+        "payFactor": 0.5,
+        "tip": 0,
+        "deliveryFee": 0,
+        "review": "onlineMissed",
+        "depositKept": true
+      },
+      "_note": "Trễ ≤1 giờ game: đủ tiền bó, tip ×0.5, review tối đa okay. Trễ hơn hoặc hết ngày: như delivery.late (trả 50%, không tip/phí, 1 sao), shop vẫn giữ cọc."
+    },
+    "missed": {
+      "refundDeposit": true,
+      "moneyPenalty": 0,
+      "review": "onlineMissed",
+      "_note": "Không giao trong ngày hẹn: hoàn cọc, 1 sao onlineMissed, không phạt tiền thêm."
+    },
+    "cancel": {
+      "playerFreeCancelBeforeDays": 1,
+      "playerCancelRefund": "deposit",
+      "playerLateCancelPenaltyFraction": 0.1,
+      "playerLateCancelReview": "unhappy",
+      "customerCancelChance": 0.05,
+      "customerCancelKeepDepositFraction": 1.0,
+      "maxPlayerCancelsPerWeek": 3,
+      "_note": "Hủy trước ngày giao ≥1 ngày: hoàn cọc, không phạt. Hủy trong ngày giao: hoàn cọc + trả thêm 10% giá bó, review unhappy. Khách tự hủy 5%/đơn (roll lúc sáng ngày giao): shop giữ trọn cọc. Tối đa 3 lần người chơi hủy/tuần."
+    },
+    "stockReserve": {
+      "reserveOnPack": true,
+      "packFromDayBefore": false,
+      "_note": "Mua cành ở chợ sáng ngày giao; cành giữ chỗ khi gói như delivery."
+    },
+    "rewards": {
+      "charm": 0,
+      "phaLe": 0,
+      "_note": "Không có Mị lực / Pha lê. Chỉ tiền xu từ bán bó."
+    },
+    "text": {
+      "cardTitleKey": "dht_card_title",
+      "windowKeyPrefix": "dht_window_",
+      "lateKey": "dht_late",
+      "cancelKey": "dht_cancel"
+    },
+    "serverAuthoritative": {
+      "fields": [
+        "perDay",
+        "leadTime",
+        "payment",
+        "onTime",
+        "late",
+        "missed",
+        "cancel"
+      ],
+      "clock": "serverTime → gameTime",
+      "_note": "Giờ hẹn, giờ giao, đúng/trễ, cọc, tip và thưởng đều tính theo giờ server quy ra giờ game; client gửi sự kiện giao, server tự đối chiếu, không tin timestamp client."
+    },
+    "uiDisplay": {
+      "_specMap": "tiem-hoa-specs/dat_hoa_truoc.md",
+      "lateShown": "late.graceTipMultiplier=0.5 (trễ ≤1h); quá 1h: late.lateBeyondGrace.payFactor=0.5, tip 0",
+      "deliveredShown": "tổng tiền server trả = phần còn lại + deliveryFee + tip×onTime.tipMultiplier",
+      "doneToast": "+{coinsPaid} xu (server trả về, không gồm cọc đã nhận)"
+    }
   }
 }

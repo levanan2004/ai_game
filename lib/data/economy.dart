@@ -10,6 +10,7 @@ export 'rush_hours.dart';
 export 'titles.dart'
     show ChampionTitleConfig, ChampionTitles, TitleIds, TitleText;
 
+import 'dat_hoa_truoc.dart';
 import 'chat_frames.dart';
 import 'avatar_frames.dart';
 import 'charm_board.dart';
@@ -962,7 +963,8 @@ class Economy {
       titles = ChampionTitles.fromEconomy(j),
       chatFrames = ChatFramesConfig.fromJson(j['chatBubbleFrames']),
       phaLeShop = PhaleShopConfig.fromJson(j['phaLeShop']),
-      seasonPass = SeasonPassConfig.fromEconomy(j);
+      seasonPass = SeasonPassConfig.fromEconomy(j),
+      datHoaTruoc = DhtConfig.fromJson(j['datHoaTruoc']);
 
   factory Economy.fromJson(Map<String, dynamic> json) => Economy._(json);
 
@@ -1161,6 +1163,9 @@ class Economy {
 
   /// `seasonPass`: tiers, rewards, missions, themes; null = no pass.
   final SeasonPassConfig? seasonPass;
+
+  /// `datHoaTruoc` (Đặt hoa trước); null = feature off.
+  final DhtConfig? datHoaTruoc;
 
   /// The champion titles of both boards (`championTitle` blocks).
   final ChampionTitles titles;

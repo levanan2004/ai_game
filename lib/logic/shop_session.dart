@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/dat_hoa_truoc.dart';
 import '../audio/sounds.dart';
 import '../ui/install_prompt.dart';
 import '../data/account_gateway.dart';
@@ -35,6 +36,7 @@ import 'bouquet.dart';
 import 'garden.dart';
 import 'cloud_merge.dart';
 import 'customers.dart';
+import 'dat_hoa_truoc.dart';
 import 'delivery.dart';
 import 'format.dart';
 import 'goals.dart';
@@ -69,6 +71,7 @@ import 'world_chat.dart';
 import 'xu_grant.dart';
 
 part 'delivery_runtime.dart';
+part 'dat_hoa_truoc_runtime.dart';
 part 'shop_events.dart';
 part 'hoa_sap_heo.dart';
 part 'pot_shop.dart';
@@ -416,6 +419,17 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
 
   /// The Season Pass screen is up (over the shop, like the notebook).
   bool seasonPassShown = false;
+
+  /// Đặt hoa trước: the "Đơn hẹn giao" screen is up.
+  bool dhtShown = false;
+
+  /// Đặt hoa trước orders (server: functions/dat_hoa_truoc.js).
+  late final DhtController dht = DhtController(
+    config: e.datHoaTruoc,
+    api: () => signedIn ? walletApi : null,
+    ack: () => state.dhtAck,
+    onEvents: (events) => dhtApplyEvents(this, events),
+  );
 
   void openSeasonPass() {
     if (seasonPassShown) return;
@@ -1144,6 +1158,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
     state.pendingArrivals = [];
     resetShopEventDay(this);
     prepareDeliveryMorning(this);
+    dhtMorning(this);
     resetWiltingDay(this);
     _armGoals();
   }
@@ -1517,7 +1532,10 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   void continueGame() {
     renamedShopNote = null;
     _resetTransient();
-    if (state.phase == DayPhase.market) prepareDeliveryMorning(this);
+    if (state.phase == DayPhase.market) {
+      prepareDeliveryMorning(this);
+      dhtMorning(this);
+    }
     _resumeScreen();
     if (state.phase == DayPhase.market) _queueHolidayPopup();
     _maybeStartTutorial();
@@ -3079,6 +3097,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
     pendingPlaceBar = null;
     cancelUnboughtPreorders(this);
     state.phase = DayPhase.open;
+    unawaited(dht.open(state.day));
     state.elapsed = 0;
     ratingBoard.dayOpened();
     dispatchPacked(this, 0);

@@ -41,6 +41,7 @@ GameData loadTestData({String? economy}) => GameData.fromJsonStrings(
   wiltingBlock: File('assets/data/hoa_sap_heo_block.json').readAsStringSync(),
   wiltingText: File('assets/data/hoa_sap_heo_strings.json').readAsStringSync(),
   seasonPassText: File('assets/data/season_pass_strings.json').readAsStringSync(),
+  dhtText: File('assets/data/dat_hoa_truoc_strings.json').readAsStringSync(),
 );
 
 ShopSession newSession({

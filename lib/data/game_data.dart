@@ -1,3 +1,4 @@
+import 'dat_hoa_truoc.dart';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ class GameData {
     this.regularsCatalog,
     this.wiltingRules,
     this.seasonPassText,
+    this.dhtText,
     this.weatherRules,
   });
 
@@ -72,6 +74,9 @@ class GameData {
   /// Nhất's Season Pass words (season_pass_strings.json).
   final SeasonPassText? seasonPassText;
 
+  /// Đặt hoa trước words (dat_hoa_truoc_strings.json, Nhất).
+  final DhtText? dhtText;
+
   /// Thời tiết: Hà Phương's block and Nhất's words ([WeatherRules]).
   final WeatherRules? weatherRules;
 
@@ -92,6 +97,7 @@ class GameData {
     String? wiltingBlock,
     String? wiltingText,
     String? seasonPassText,
+    String? dhtText,
     String? weatherBlock,
     String? weatherText,
   }) {
@@ -129,6 +135,7 @@ class GameData {
       seasonPassText: seasonPassText == null
           ? null
           : SeasonPassText.parse(seasonPassText),
+      dhtText: dhtText == null ? null : DhtText.parse(dhtText),
       weatherRules: weatherBlock == null
           ? null
           : WeatherRules.parse(weatherBlock, text: weatherText),
@@ -158,6 +165,7 @@ class GameData {
       wiltingBlock: await b.loadString(WiltingRules.asset),
       wiltingText: await b.loadString(WiltingRules.textAsset),
       seasonPassText: await b.loadString(SeasonPassText.asset),
+      dhtText: await b.loadString(DhtText.asset),
       weatherBlock: await b.loadString(WeatherRules.asset),
       weatherText: await b.loadString(WeatherRules.textAsset),
     );

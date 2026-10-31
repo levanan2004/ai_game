@@ -71,6 +71,12 @@ class OnlineOrder {
   int payout = 0;
   bool late = false;
 
+  /// Đặt hoa trước: the server order id (null for the day's own orders).
+  int? dhtId;
+
+  /// Đặt hoa trước: the player pressed Giao; until then it waits on the shelf.
+  bool dhtReleased = false;
+
   /// Note the player wrote while packing. Null when they skipped the card.
   String? cardText;
 

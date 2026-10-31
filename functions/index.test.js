@@ -20,12 +20,14 @@ test('every HTTP function is onRequest with invoker public', () => {
 });
 
 test('only the HTTP functions and the two callables are public; scheduled and triggers are not', () => {
-  // + 6: walletCallable(), chatCallable(), frameCallable(), titleCallable(),
-  // vipCallable() and seasonPassCallable(), each one onCall shared by several
+  // + 7: walletCallable(), chatCallable(), frameCallable(), titleCallable(),
+  // vipCallable(), seasonPassCallable() and datHoaTruocCallable(), each one
+  // onCall shared by several
   // exports (wallet functions; worldChatSend and worldChatReport;
   // avatarFrameList and avatarFrameEquip; titlePin and titleRelease;
-  // vipRecompute and vipHallHide; seasonPassClaim and seasonPassBuyPremium).
-  assert.equal((src.match(/invoker:\s*'public'/g) || []).length, https.length + callables.length + 6);
+  // vipRecompute and vipHallHide; seasonPassClaim and seasonPassBuyPremium;
+  // the six datHoaTruoc* callables).
+  assert.equal((src.match(/invoker:\s*'public'/g) || []).length, https.length + callables.length + 7);
   for (const name of callables) {
     const m = src.match(new RegExp(`exports\\.${name} = onCall\\(\\s*\\{([^}]*)\\}`));
     assert.ok(m, `${name} is not an onCall`);

@@ -55,6 +55,7 @@ import 'save_status.dart';
 import 'sign_in_chooser.dart';
 import 'seat_popup.dart';
 import 'shop_name_popup.dart';
+import 'dat_hoa_truoc_screen.dart';
 import 'season_pass_screen.dart';
 import 'so_tay_screen.dart';
 import 'stock_screen.dart';
@@ -592,6 +593,8 @@ class _GameRootState extends State<GameRoot> {
                       Positioned.fill(
                         child: SeasonPassScreen(session: session),
                       ),
+                    if (session.dhtShown)
+                      Positioned.fill(child: DhtScreen(session: session)),
                     if (session.decorateGroup != null)
                       Positioned.fill(child: DecorateScreen(session: session)),
                     if (screen == Screen.title)

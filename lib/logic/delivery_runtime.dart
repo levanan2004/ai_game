@@ -161,6 +161,8 @@ void cancelUnboughtPreorders(ShopSession s) {
       continue;
     }
     if (_fullyReserved(o)) continue;
+    // Đặt hoa trước: the server misses it at the next sync (deposit back).
+    if (o.dhtId != null) continue;
     _release(o);
     o.status = OrderStatus.cancelled;
   }
@@ -248,7 +250,10 @@ void dispatchPacked(ShopSession s, double now) {
   while (true) {
     final shelf = [
       for (final o in s.onlineOrders)
-        if (o.status == OrderStatus.packed && !_onVehicle(s, o)) o,
+        if (o.status == OrderStatus.packed &&
+            !_onVehicle(s, o) &&
+            (o.dhtId == null || o.dhtReleased))
+          o,
     ]..sort((a, b) => a.deadline.compareTo(b.deadline));
     if (shelf.isEmpty) return;
     final home = [
@@ -346,12 +351,15 @@ void _missOrder(ShopSession s, OnlineOrder o) {
   o.bouquet = null;
   o.status = OrderStatus.missed;
   s.state.metrics.onlineMissed++;
+  // Đặt hoa trước: refund and review come from the server's missed event.
+  if (o.dhtId != null) return;
   s.state.money -= s.e.delivery.missedMoneyPenalty;
   _addOnlineReview(s, o, outcome: s.e.delivery.missedReview, issue: 'missed');
 }
 
 void _handover(ShopSession s, OnlineOrder o, double at) {
   if (o.status != OrderStatus.dispatched) return;
+  if (o.dhtId != null) return _dhtHandover(s, o);
   final occasion = s.e.occasion(o.request.occasionId);
   final late = at > o.deadline + 1e-6;
   final pay = late

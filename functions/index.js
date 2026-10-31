@@ -660,3 +660,34 @@ exports.seasonPassEndMail = onSchedule(
     });
   },
 );
+
+// Đặt hoa trước (dat_hoa_truoc.js): orders, deposit and hand-over pay are
+// server-side; the client applies the coin events once each (ack).
+// NOT DEPLOYED: needs Bảo's review first.
+//   firebase deploy --only functions:datHoaTruocSync,functions:datHoaTruocOpen,functions:datHoaTruocAccept,functions:datHoaTruocCancel,functions:datHoaTruocRemove,functions:datHoaTruocDeliver
+const datHoaTruoc = require('./dat_hoa_truoc');
+function datHoaTruocCallable(op) {
+  return onCall(
+    { region: REGION, invoker: 'public', cors: true, timeoutSeconds: 30 },
+    async (request) => {
+      if (!request.auth || !request.auth.uid) {
+        throw new HttpsError('unauthenticated', 'sign-in-required');
+      }
+      try {
+        return await op({
+          db, eco: walletEco, uid: request.auth.uid, now: new Date(), data: request.data || {},
+        });
+      } catch (e) {
+        if (e instanceof datHoaTruoc.DatHoaTruocError) throw new HttpsError('failed-precondition', e.code);
+        logger.error('dat hoa truoc call failed', { message: e && e.message });
+        throw new HttpsError('internal', 'server');
+      }
+    },
+  );
+}
+exports.datHoaTruocSync = datHoaTruocCallable(datHoaTruoc.sync);
+exports.datHoaTruocOpen = datHoaTruocCallable(datHoaTruoc.open);
+exports.datHoaTruocAccept = datHoaTruocCallable(datHoaTruoc.accept);
+exports.datHoaTruocCancel = datHoaTruocCallable(datHoaTruoc.cancel);
+exports.datHoaTruocRemove = datHoaTruocCallable(datHoaTruoc.remove);
+exports.datHoaTruocDeliver = datHoaTruocCallable(datHoaTruoc.deliver);
