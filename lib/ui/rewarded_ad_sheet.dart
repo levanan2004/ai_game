@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ads/rewarded_ads.dart';
 import '../data/rewarded_ad_store.dart';
+import '../logic/platform_flags.dart';
 import '../logic/play_analytics.dart';
 import '../logic/rewarded_ad.dart';
 import '../logic/rewards.dart';
@@ -51,6 +52,7 @@ class _RewardedAdSheetState extends State<RewardedAdSheet> {
     setState(() => _busy = true);
     PlayAnalytics.rewardedWatchTap(kind.name);
     final result = await rewardedAds.show(kind);
+    if (rewardedAdsOffered) rewardedAds.ensurePreloaded();
     if (!mounted) return;
     if (result == RewardedAdResult.earned) {
       PlayAnalytics.rewardedEarn(kind.name);

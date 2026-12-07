@@ -77,3 +77,18 @@ String rewardedEarnNotice(RewardedAdKind kind) => switch (kind) {
 const rewardedAdDismissedNotice = 'Xem hết quảng cáo mới nhận thưởng nhé.';
 const rewardedAdUnavailableNotice = 'Chưa có quảng cáo. Thử lại sau nhé.';
 const rewardedAdCappedNotice = 'Hết lượt hôm nay. Mai xem tiếp nhé.';
+
+/// Mandatory operating-cost ad cadence (every N completed days).
+const mandatoryAdIntervalDays = 5;
+
+bool isMandatoryAdMilestoneDay(int day) =>
+    day > 0 && day % mandatoryAdIntervalDays == 0;
+
+const summaryX2DismissedNotice =
+    'Chưa xem hết quảng cáo — giữ nguyên tiền lời hôm nay.';
+const summaryX2UnavailableNotice =
+    'Chưa tải được quảng cáo, giữ nguyên thưởng hôm nay.';
+const mandatoryAdDismissedNotice =
+    'Bạn vui lòng xem hết quảng cáo để tiếp tục nhé!';
+const mandatoryAdUnavailableNotice =
+    'Mạng đang chập chờn nên chưa tải được quảng cáo. Bạn có thể bấm Tiếp tục để sang ngày mới nhé!';

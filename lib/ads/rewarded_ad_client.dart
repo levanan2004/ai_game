@@ -4,4 +4,12 @@ import '../logic/rewarded_ad.dart';
 abstract class RewardedAds {
   Future<void> start();
   Future<RewardedAdResult> show(RewardedAdKind kind);
+
+  bool isReady(RewardedAdKind kind) => false;
+  void ensurePreloaded() {}
+  Future<RewardedAdResult> showBestAvailable({
+    RewardedAdKind preferred = RewardedAdKind.xu,
+  }) => show(preferred);
+  Future<RewardedAdResult> showMandatoryAd() =>
+      showBestAvailable(preferred: RewardedAdKind.xu);
 }

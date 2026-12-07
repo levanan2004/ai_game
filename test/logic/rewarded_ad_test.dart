@@ -26,4 +26,16 @@ void main() {
     expect(rewardForAd(RewardedAdKind.xu).amountOf(RewardKind.coins), 200000);
     expect(rewardForAd(RewardedAdKind.phaLe).amountOf(RewardKind.phaLe), 2);
   });
+
+  test('mandatory ad cadence triggers strictly every 5 completed days', () {
+    expect(mandatoryAdIntervalDays, 5);
+    expect(isMandatoryAdMilestoneDay(0), isFalse);
+    expect(isMandatoryAdMilestoneDay(-5), isFalse);
+    for (final d in [1, 2, 3, 4, 6, 7, 8, 9, 11]) {
+      expect(isMandatoryAdMilestoneDay(d), isFalse, reason: 'day $d');
+    }
+    for (final d in [5, 10, 15, 20]) {
+      expect(isMandatoryAdMilestoneDay(d), isTrue, reason: 'day $d');
+    }
+  });
 }

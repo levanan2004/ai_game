@@ -15,12 +15,18 @@ import 'hoa_sap_heo_view.dart';
 import 'pot_text.dart';
 import 'pot_widgets.dart';
 import 'season_text.dart';
+import 'summary_ad_popups.dart';
 
 /// Tổng kết cuối ngày (spec_cho_va_tong_ket.md §2).
 class SummaryScreen extends StatefulWidget {
-  const SummaryScreen({super.key, required this.session});
+  const SummaryScreen({
+    super.key,
+    required this.session,
+    this.deferX2Prompt = false,
+  });
 
   final ShopSession session;
+  final bool deferX2Prompt;
 
   @override
   State<SummaryScreen> createState() => _SummaryScreenState();
@@ -155,9 +161,18 @@ class _SummaryScreenState extends State<SummaryScreen>
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) => _buildScreen(context, s),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, ShopSession s) {
     final e = s.e;
     final m = s.state.metrics;
     final profit = m.profit;
+    final displayProfit = m.netProfitWithBonus;
+    final dryPending = !_dryClosed && dryCandidates(s).isNotEmpty;
     final rank = s.rank;
     final nextRank = e.shopRanks.where((r) => r.rank == rank.rank + 1);
     final rating = s.rating.average;
@@ -277,54 +292,76 @@ class _SummaryScreenState extends State<SummaryScreen>
             child: _section(
               0,
               CardBox(
-                child: Column(
+                child: Stack(
                   children: [
-                    const SizedBox(height: 10),
-                    Text('Lãi hôm nay', style: AppText.caption(weight: 800)),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const CoinIcon(size: 24),
-                        const SizedBox(width: 6),
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: profit.toDouble()),
-                          duration: AppMotion.celebrate,
-                          curve: Curves.easeOutCubic,
-                          builder: (context, v, _) => Text(
-                            formatSignedK(v.round()),
-                            key: const Key('summary-profit'),
-                            style: AppText.display(
-                              size: 30,
-                              color: profit >= 0
-                                  ? AppColors.statusSuccess
-                                  : AppColors.statusDanger,
-                            ),
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 10),
+                          Text(
+                            m.adDoubleClaimed
+                                ? 'Lãi hôm nay (đã x2 QC)'
+                                : 'Lãi hôm nay',
+                            style: AppText.caption(weight: 800),
                           ),
-                        ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: SizedBox(
-                        height: 22,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(
-                                'Tiền mặt: ${formatK(s.state.money)}',
-                                style: AppText.caption(size: 11),
+                              const CoinIcon(size: 24),
+                              const SizedBox(width: 6),
+                              TweenAnimationBuilder<double>(
+                                tween: Tween(
+                                  begin: 0,
+                                  end: displayProfit.toDouble(),
+                                ),
+                                duration: AppMotion.celebrate,
+                                curve: Curves.easeOutCubic,
+                                builder: (context, v, _) => Text(
+                                  formatSignedK(v.round()),
+                                  key: const Key('summary-profit'),
+                                  style: AppText.display(
+                                    size: 30,
+                                    color: displayProfit >= 0
+                                        ? AppColors.statusSuccess
+                                        : AppColors.statusDanger,
+                                  ),
+                                ),
                               ),
-                              if (rewardedAdsOffered) ...[
-                                const SizedBox(width: 8),
-                                _SummaryAdChip(session: s),
-                              ],
                             ],
                           ),
-                        ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: SizedBox(
+                              height: 22,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Tiền mặt: ${formatK(s.state.money)}',
+                                      style: AppText.caption(size: 11),
+                                    ),
+                                    if (rewardedAdsOffered) ...[
+                                      const SizedBox(width: 8),
+                                      _SummaryAdChip(session: s),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (s.canOfferSummaryX2 &&
+                        !s.summaryX2PromptOpen &&
+                        !s.mandatoryAdPromptOpen)
+                      Positioned(
+                        right: 8,
+                        top: 6,
+                        child: _SummaryX2Chip(session: s),
+                      ),
                   ],
                 ),
               ),
@@ -675,13 +712,20 @@ class _SummaryScreenState extends State<SummaryScreen>
               onPressed: s.startNextDay,
             ),
           ),
-          if (!_dryClosed && dryCandidates(s).isNotEmpty)
+          if (dryPending)
             Positioned.fill(
               child: DryPickSheet(
                 session: s,
                 onClose: () => setState(() => _dryClosed = true),
               ),
             ),
+          if (!widget.deferX2Prompt &&
+              s.summaryX2PromptOpen &&
+              !dryPending &&
+              !s.mandatoryAdPromptOpen)
+            Positioned.fill(child: SummaryDoubleAdPopup(session: s)),
+          if (s.mandatoryAdPromptOpen)
+            Positioned.fill(child: MandatoryAdPopup(session: s)),
         ],
       ),
     );
@@ -748,6 +792,43 @@ class _SummaryAdChip extends StatelessWidget {
             size: 11,
             weight: 800,
             color: AppColors.textInverse,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Re-entry chip at the Profit Card top-right when R1 x2 was declined.
+class _SummaryX2Chip extends StatelessWidget {
+  const _SummaryX2Chip({required this.session});
+
+  final ShopSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const Key('summary-x2-chip'),
+      onTap: session.openSummaryX2Prompt,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.accentSoft,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: AppColors.accentBase,
+            width: AppBorder.thin,
+          ),
+        ),
+        child: Text(
+          'x2 +${formatK(session.summaryX2Amount)}',
+          style: AppText.caption(
+            size: 10,
+            weight: 800,
+            color: AppColors.textPrimary,
           ),
         ),
       ),

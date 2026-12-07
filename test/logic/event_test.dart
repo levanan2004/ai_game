@@ -1,3 +1,4 @@
+import 'package:ai_game/logic/platform_flags.dart';
 import 'package:ai_game/save/game_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,12 @@ void main() {
   });
 
   test('lending flowers to the grandma is paid back the next morning', () {
+    androidAppOverride = false;
+    iosAppOverride = false;
+    addTearDown(() {
+      androidAppOverride = null;
+      iosAppOverride = null;
+    });
     final s = newSession();
     s.state.tutorialDone = true;
     s.state.day = 5;

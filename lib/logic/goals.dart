@@ -57,6 +57,12 @@ class DayMetrics {
   /// True once end-of-day money (rewards, rent) has been applied.
   bool settled = false;
 
+  /// Bonus xu credited via end-of-day x2 rewarded ad (R1).
+  int adDoubleBonus = 0;
+
+  /// Guard ensuring the R1 x2 bonus can only be claimed once per day.
+  bool adDoubleClaimed = false;
+
   int get revenue => flowerIncome + tipIncome;
   int get income =>
       flowerIncome +
@@ -69,6 +75,7 @@ class DayMetrics {
       driedIncome;
   int get expenses => marketSpend + wrapSupplies + fixedCosts + dryingCost;
   int get profit => income - expenses;
+  int get netProfitWithBonus => profit + adDoubleBonus;
 
   int value(String metric, {String? occasionId}) => switch (metric) {
     'bouquetsSold' => bouquetsSold,
@@ -115,6 +122,8 @@ class DayMetrics {
     if (dryingCost > 0) 'dryingCost': dryingCost,
     'ratingAtStart': ratingAtStart,
     'settled': settled,
+    if (adDoubleBonus > 0) 'adDoubleBonus': adDoubleBonus,
+    if (adDoubleClaimed) 'adDoubleClaimed': true,
   };
 
   static DayMetrics fromJson(Map<String, dynamic> j) {
@@ -154,8 +163,17 @@ class DayMetrics {
       ..driedSent = i('driedSent')
       ..dryingCost = i('dryingCost')
       ..ratingAtStart = (j['ratingAtStart'] as num?)?.toDouble() ?? 0
-      ..settled = j['settled'] == true;
+      ..settled = j['settled'] == true
+      ..adDoubleBonus = i('adDoubleBonus')
+      ..adDoubleClaimed = j['adDoubleClaimed'] == true;
   }
+}
+
+/// Extra xu awarded when watching the end-of-day x2 rewarded ad (R1).
+int endOfDayDoubleBonus(DayMetrics m) {
+  if (m.profit > 0) return m.profit;
+  final bonusPool = m.goalRewards + m.petBonus + m.potBonus;
+  return bonusPool > 0 ? bonusPool : 0;
 }
 
 /// One "Mục tiêu hôm nay" card.

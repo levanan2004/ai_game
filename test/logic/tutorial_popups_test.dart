@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:ai_game/logic/customers.dart';
 import 'package:ai_game/logic/format.dart';
+import 'package:ai_game/logic/platform_flags.dart';
 import 'package:ai_game/logic/shop_session.dart';
 import 'package:ai_game/save/progress_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +160,12 @@ void main() {
     });
 
     test('holiday popup shows once per day, poster before it', () {
+      androidAppOverride = false;
+      iosAppOverride = false;
+      addTearDown(() {
+        androidAppOverride = null;
+        iosAppOverride = null;
+      });
       final s = newSession();
       final h = e.holidays.first;
       s.state.day = h.days.first - 1 - e.posterDaysBefore;

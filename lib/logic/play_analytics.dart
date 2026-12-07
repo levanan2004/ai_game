@@ -72,6 +72,21 @@ abstract final class PlayAnalytics {
   static void rewardedClose(String kind, String outcome) =>
       _log('rw_close', {'kind': kind, 'outcome': outcome});
 
+  static void endOfDayX2Prompt({required int day, required int bonus}) =>
+      _log('eod_x2_prompt', {'day': day, 'bonus': bonus});
+
+  static void endOfDayX2Tap({required int day}) =>
+      _log('eod_x2_tap', {'day': day});
+
+  static void endOfDayX2Result({
+    required int day,
+    required String result,
+    required int bonus,
+  }) => _log('eod_x2_result', {'day': day, 'result': result, 'bonus': bonus});
+
+  static void mandatoryAdGate({required int day, required String stage}) =>
+      _log('mandatory_5d_ad', {'day': day, 'stage': stage});
+
   static Future<void> tutorialDone({required bool skipped}) =>
       _log('tutorial_complete', {'skipped': skipped ? 1 : 0});
 

@@ -1,5 +1,6 @@
 import 'package:ai_game/logic/bouquet.dart';
 import 'package:ai_game/logic/delivery.dart';
+import 'package:ai_game/logic/platform_flags.dart';
 import 'package:ai_game/logic/shop_session.dart';
 import 'package:ai_game/save/game_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,12 @@ void main() {
   _missedOrderTest();
 
   test('shippers deliver online orders over twelve days', () async {
+    androidAppOverride = false;
+    iosAppOverride = false;
+    addTearDown(() {
+      androidAppOverride = null;
+      iosAppOverride = null;
+    });
     final backing = <String, String>{};
     final s = newSession(backing: backing, seed: 11);
     final lines = <String>[];

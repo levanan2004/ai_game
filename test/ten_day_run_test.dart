@@ -1,3 +1,4 @@
+import 'package:ai_game/logic/platform_flags.dart';
 import 'package:ai_game/logic/shop_session.dart';
 import 'package:ai_game/save/game_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,12 @@ import 'helpers.dart';
 /// and spends spare money on upgrades and unlocks in the evening.
 void main() {
   test('ten days play through without errors', () async {
+    androidAppOverride = false;
+    iosAppOverride = false;
+    addTearDown(() {
+      androidAppOverride = null;
+      iosAppOverride = null;
+    });
     final backing = <String, String>{};
     final s = newSession(backing: backing, seed: 7);
     var openSeconds = 0.0;

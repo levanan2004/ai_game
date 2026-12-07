@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:ai_game/logic/goals.dart';
 import 'package:ai_game/save/game_state.dart';
 import 'package:ai_game/save/progress_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,5 +47,51 @@ void main() {
     await store.save(s.state);
     final back = await (await ProgressStore.persistent()).load();
     expect(back!.money, s.state.money);
+  });
+
+  test('GameState omits default lastMandatoryAdDay and round-trips positive values', () {
+    final s = newSession();
+    expect(s.state.lastMandatoryAdDay, 0);
+    final defaultJson = s.state.toJson();
+    expect(defaultJson.containsKey('lastMandatoryAdDay'), isFalse);
+
+    final decodedLegacy = GameState.decode(jsonEncode(defaultJson))!;
+    expect(decodedLegacy.lastMandatoryAdDay, 0);
+
+    s.state.lastMandatoryAdDay = 5;
+    final withAdDay = s.state.toJson();
+    expect(withAdDay['lastMandatoryAdDay'], 5);
+    final back = GameState.decode(s.state.encode())!;
+    expect(back.lastMandatoryAdDay, 5);
+  });
+
+  test('DayMetrics omits default adDouble fields and round-trips claimed bonus', () {
+    final clean = DayMetrics()
+      ..flowerIncome = 500000
+      ..marketSpend = 200000;
+    final cleanJson = clean.toJson();
+    expect(cleanJson.containsKey('adDoubleBonus'), isFalse);
+    expect(cleanJson.containsKey('adDoubleClaimed'), isFalse);
+
+    final decodedLegacy = DayMetrics.fromJson(
+      jsonDecode(jsonEncode(cleanJson)) as Map<String, dynamic>,
+    );
+    expect(decodedLegacy.adDoubleBonus, 0);
+    expect(decodedLegacy.adDoubleClaimed, isFalse);
+    expect(decodedLegacy.netProfitWithBonus, 300000);
+
+    clean
+      ..adDoubleBonus = 300000
+      ..adDoubleClaimed = true;
+    final claimedJson = clean.toJson();
+    expect(claimedJson['adDoubleBonus'], 300000);
+    expect(claimedJson['adDoubleClaimed'], isTrue);
+    final back = DayMetrics.fromJson(
+      jsonDecode(jsonEncode(claimedJson)) as Map<String, dynamic>,
+    );
+    expect(back.adDoubleBonus, 300000);
+    expect(back.adDoubleClaimed, isTrue);
+    expect(back.profit, 300000);
+    expect(back.netProfitWithBonus, 600000);
   });
 }

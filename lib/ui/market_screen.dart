@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/economy.dart';
 import '../logic/format.dart';
+import '../logic/platform_flags.dart';
+import '../logic/play_analytics.dart';
+import '../logic/rewarded_ad.dart';
 import '../logic/shop_session.dart';
 import '../theme/tokens.dart';
 import 'art.dart';
@@ -266,19 +269,37 @@ class _MarketScreenState extends State<MarketScreen> {
                     width: AppBorder.thin,
                   ),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  0,
+                  rewardedAdsOffered ? 6 : 12,
+                  0,
+                ),
                 alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    banner,
-                    key: const Key('market-banner'),
-                    style: AppText.caption(
-                      size: 11,
-                      weight: 800,
-                      color: AppColors.textPrimary,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            banner,
+                            key: const Key('market-banner'),
+                            style: AppText.caption(
+                              size: 11,
+                              weight: 800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (rewardedAdsOffered) ...[
+                      const SizedBox(width: 8),
+                      _MarketCreditAdPill(session: s),
+                    ],
+                  ],
                 ),
               ),
             ),
@@ -847,6 +868,43 @@ class _PosterFlower extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _MarketCreditAdPill extends StatelessWidget {
+  const _MarketCreditAdPill({required this.session});
+
+  final ShopSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    PlayAnalytics.rewardedEntrySeen(
+      RewardedAdKind.xu.name,
+      place: 'market_credit',
+    );
+    return GestureDetector(
+      key: const Key('market-credit-ad'),
+      onTap: () =>
+          session.openRewardedAd(RewardedAdKind.xu, place: 'market_credit'),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.primaryBase,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Text(
+          '+${formatK(rewardedXuAmount)} QC',
+          style: AppText.caption(
+            size: 10.5,
+            weight: 800,
+            color: AppColors.textInverse,
+          ),
+        ),
+      ),
     );
   }
 }

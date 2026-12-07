@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:ai_game/data/game_data.dart';
 import 'package:ai_game/logic/pet.dart';
+import 'package:ai_game/logic/platform_flags.dart';
 import 'package:ai_game/logic/rewards.dart';
 import 'package:ai_game/save/game_state.dart';
 import 'package:ai_game/ui/event_popup.dart';
@@ -298,6 +299,12 @@ void main() {
   });
 
   test('day 5 asks once about the stray cat', () {
+    androidAppOverride = false;
+    iosAppOverride = false;
+    addTearDown(() {
+      androidAppOverride = null;
+      iosAppOverride = null;
+    });
     final skip = newSession();
     skip.state.day = 5;
     skip.state.phase = DayPhase.summary;

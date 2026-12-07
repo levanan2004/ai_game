@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ads/rewarded_ads.dart';
 import '../audio/sounds.dart';
 import '../game/shop_game.dart';
 import '../logic/charm_rewards.dart';
@@ -321,7 +322,10 @@ class _GameRootState extends State<GameRoot> {
       onHide: widget.session.autoPause,
       onInactive: widget.session.autoPause,
       // iOS: an App Store purchase left uncredited is sent again.
-      onResume: widget.session.drainApplePurchases,
+      onResume: () {
+        widget.session.drainApplePurchases();
+        if (rewardedAdsOffered) rewardedAds.ensurePreloaded();
+      },
     );
     widget.session.addListener(_onSession);
     _bindMail();
@@ -567,7 +571,12 @@ class _GameRootState extends State<GameRoot> {
                     if (screen == Screen.preorders)
                       Positioned.fill(child: PreorderScreen(session: session)),
                     if (screen == Screen.summary)
-                      Positioned.fill(child: SummaryScreen(session: session)),
+                      Positioned.fill(
+                        child: SummaryScreen(
+                          session: session,
+                          deferX2Prompt: _summaryPopupBlocked(session),
+                        ),
+                      ),
                     if (screen == Screen.upgrades)
                       Positioned.fill(child: UpgradesScreen(session: session)),
                     if (screen == Screen.prices)
@@ -851,6 +860,25 @@ class _GameRootState extends State<GameRoot> {
     Screen.garden => (AppColors.bgBase, AppColors.bgBase),
   };
 }
+
+bool _summaryPopupBlocked(ShopSession s) =>
+    s.tutorialActive ||
+    s.ownProfileOpen ||
+    s.currentPopup != null ||
+    s.pauseMenuOpen ||
+    s.namePrompt != null ||
+    s.termsMode != null ||
+    s.eventOffer != null ||
+    s.strayCatOffer ||
+    s.seatLost ||
+    s.phaleShopOpen ||
+    s.phaleShort != null ||
+    s.xuShort != null ||
+    (s.vip.offered && (s.vip.open || s.vip.levelUp != null)) ||
+    s.freeRewardOpen ||
+    s.rewardedAd != null ||
+    (s.petItemGift != null && s.lastDelivery == null) ||
+    s.installOfferOpen;
 
 bool _showNoticeButton(ShopSession session) {
   if (session.tutorialActive) return false;

@@ -486,6 +486,7 @@ class GameState {
     List<String>? displayPots,
     List<int>? recentRevenue,
     this.lastBadEventDay = 0,
+    this.lastMandatoryAdDay = 0,
     this.accountUid,
     this.appliedGrantId,
     this.saveSeed = 0,
@@ -803,6 +804,9 @@ class GameState {
   /// Day number of the last bad event. 0 means none yet.
   int lastBadEventDay;
 
+  /// Last game day whose 5-day mandatory ad gate was satisfied. 0 means none yet.
+  int lastMandatoryAdDay;
+
   /// Google account this morning belongs to. Null until someone signs in.
   String? accountUid;
 
@@ -901,6 +905,7 @@ class GameState {
     'displayPots': displayPots,
     if (recentRevenue.isNotEmpty) 'recentRevenue': recentRevenue,
     if (lastBadEventDay > 0) 'lastBadEventDay': lastBadEventDay,
+    if (lastMandatoryAdDay > 0) 'lastMandatoryAdDay': lastMandatoryAdDay,
     if (accountUid != null) 'accountUid': accountUid,
     if (appliedGrantId != null) 'appliedGrantId': appliedGrantId,
     if (saveSeed != 0) 'saveSeed': saveSeed,
@@ -1004,6 +1009,7 @@ class GameState {
             (n as num).toInt(),
         ],
         lastBadEventDay: (j['lastBadEventDay'] as num?)?.toInt() ?? 0,
+        lastMandatoryAdDay: (j['lastMandatoryAdDay'] as num?)?.toInt() ?? 0,
         saveSeed: (j['saveSeed'] as num?)?.toInt() ?? 0,
         accountUid:
             j['accountUid'] is String && (j['accountUid'] as String).isNotEmpty

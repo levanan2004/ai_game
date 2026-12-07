@@ -7,6 +7,10 @@ const iosTrackingPromptDelay = Duration(seconds: 1);
 /// watch an ad; release builds use the real AdMob units.
 const iosRewardedTestUnit = 'ca-app-pub-3940256099942544/1712485313';
 
+/// Google's sample Android rewarded ad. Debug builds use it so a dev device
+/// can watch an ad; release builds use the real AdMob units.
+const androidRewardedTestUnit = 'ca-app-pub-3940256099942544/5224354917';
+
 /// Real iOS units in release. A debug build always gets the sample unit.
 String iosRewardedUnit({
   required bool debug,
@@ -15,6 +19,19 @@ String iosRewardedUnit({
   required String phaLe,
 }) => debug
     ? iosRewardedTestUnit
+    : switch (kind) {
+        RewardedAdKind.xu => xu,
+        RewardedAdKind.phaLe => phaLe,
+      };
+
+/// Real Android units in release. A debug build always gets the sample unit.
+String androidRewardedUnit({
+  required bool debug,
+  required RewardedAdKind kind,
+  required String xu,
+  required String phaLe,
+}) => debug
+    ? androidRewardedTestUnit
     : switch (kind) {
         RewardedAdKind.xu => xu,
         RewardedAdKind.phaLe => phaLe,

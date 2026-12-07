@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../ads/rewarded_ads.dart';
 import '../data/dat_hoa_truoc.dart';
 import '../audio/sounds.dart';
 import '../ui/install_prompt.dart';
@@ -318,7 +319,9 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
     bool installOfferSeen = false,
     Future<void> Function(int attempt)? retryWait,
     int Function()? newSaveSeed,
+    RewardedAds? adsClient,
   }) : _store = store,
+       _ads = adsClient ?? rewardedAds,
        _newSaveSeed = newSaveSeed ?? _randomSaveSeed,
        _guestBannerDismissed = guestBannerDismissed,
        _installOfferSeen = installOfferSeen,
@@ -352,6 +355,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   }
 
   final Sounds sounds;
+  final RewardedAds _ads;
 
   /// Makes [GameState.saveSeed] for a new game. Not [rng], so a new save
   /// does not shift the day's dice.
@@ -515,6 +519,10 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   bool openingRetry = false;
 
   bool _disposed = false;
+
+  /// Incremented on day transitions and transient resets so stale async ad
+  /// callbacks cannot mutate a restored or restarted game state.
+  int _sessionEpoch = 0;
 
   /// Day of the account's cloud save as last read or written. An upload
   /// that would move it back needs a confirmed "Chơi mới".
@@ -1115,6 +1123,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
         ...e.unlockedRibbons,
       ],
       saveSeed: _newSaveSeed(),
+      lastMandatoryAdDay: 0,
     );
     state = s;
     _fitGardenPlots();
@@ -1140,6 +1149,14 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   }
 
   void _startDay() {
+    _sessionEpoch++;
+    summaryX2PromptOpen = false;
+    summaryX2InFlight = false;
+    summaryX2Notice = null;
+    mandatoryAdPromptOpen = false;
+    mandatoryAdInFlight = false;
+    mandatoryAdFallbackReady = false;
+    mandatoryAdNotice = null;
     state.metrics = DayMetrics()..ratingAtStart = rating.average;
     weatherDay = WeatherDay();
     weatherBanner = null;
@@ -1287,6 +1304,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   }
 
   void _resetTransient() {
+    _sessionEpoch++;
     queue.clear();
     departures.clear();
     tableCustomer = null;
@@ -1304,6 +1322,15 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
     avatarPickerOpen = false;
     namePrompt = null;
     _nameThenContinue = false;
+    rewardedAd = null;
+    freeRewardOpen = false;
+    summaryX2PromptOpen = false;
+    summaryX2InFlight = false;
+    summaryX2Notice = null;
+    mandatoryAdPromptOpen = false;
+    mandatoryAdInFlight = false;
+    mandatoryAdFallbackReady = false;
+    mandatoryAdNotice = null;
     clearDeliveryDay(this);
   }
 
@@ -3168,7 +3195,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
       }
     }
 
-    if (!paused && state.phase == DayPhase.open) {
+    if (!paused && !isAdActive && state.phase == DayPhase.open) {
       final clockRuns = !_tutorialHoldsClock && eventOffer == null;
       if (clockRuns) {
         state.elapsed += dt;
@@ -4653,6 +4680,36 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   /// Quà miễn phí, opened from the Giỏ. Android and iOS only.
   bool freeRewardOpen = false;
 
+  /// R1: End-of-day x2 profit rewarded ad prompt state.
+  bool summaryX2PromptOpen = false;
+  bool summaryX2InFlight = false;
+  String? summaryX2Notice;
+
+  /// R2: 5-day mandatory operating-cost ad gate state.
+  bool mandatoryAdPromptOpen = false;
+  bool mandatoryAdInFlight = false;
+  bool mandatoryAdFallbackReady = false;
+  String? mandatoryAdNotice;
+
+  /// True while any ad sheet or full-screen ad flow is active, freezing the
+  /// mid-day shop clock and customer patience decay (R3).
+  bool get isAdActive =>
+      rewardedAd != null || summaryX2InFlight || mandatoryAdInFlight;
+
+  int get summaryX2Amount => endOfDayDoubleBonus(state.metrics);
+
+  bool get canOfferSummaryX2 =>
+      rewardedAdsOffered &&
+      state.phase == DayPhase.summary &&
+      !state.metrics.adDoubleClaimed &&
+      summaryX2Amount > 0;
+
+  bool get needsMandatory5DayAd =>
+      rewardedAdsOffered &&
+      state.phase == DayPhase.summary &&
+      isMandatoryAdMilestoneDay(state.day) &&
+      state.lastMandatoryAdDay < state.day;
+
   void openFreeReward() {
     if (!rewardedAdsOffered || tutorialActive) return;
     freeRewardOpen = true;
@@ -4668,6 +4725,7 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   }
 
   void openRewardedAd(RewardedAdKind kind, {String place = 'entry'}) {
+    if (!rewardedAdsOffered) return;
     rewardedAd = kind;
     PlayAnalytics.rewardedEntryTap(kind.name, place: place);
     sounds.effect('popup_open');
@@ -4679,6 +4737,171 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
     rewardedAd = null;
     sounds.effect('popup_close');
     _changed();
+  }
+
+  void openSummaryX2Prompt() {
+    if (!canOfferSummaryX2) return;
+    summaryX2PromptOpen = true;
+    summaryX2Notice = null;
+    sounds.effect('popup_open');
+    _changed();
+  }
+
+  Future<RewardedAdResult> acceptSummaryX2Ad() async {
+    if (_disposed || !canOfferSummaryX2 || summaryX2InFlight) {
+      return RewardedAdResult.unavailable;
+    }
+    final epoch = _sessionEpoch;
+    final beforeState = state;
+    final epochDay = state.day;
+    summaryX2InFlight = true;
+    summaryX2Notice = null;
+    _changed();
+    PlayAnalytics.endOfDayX2Tap(day: epochDay);
+    try {
+      final result = await _ads.showBestAvailable(preferred: RewardedAdKind.xu);
+      if (_disposed ||
+          epoch != _sessionEpoch ||
+          !identical(state, beforeState) ||
+          state.phase != DayPhase.summary ||
+          state.day != epochDay) {
+        return result;
+      }
+      switch (result) {
+        case RewardedAdResult.earned:
+          if (!state.metrics.adDoubleClaimed) {
+            final bonus = summaryX2Amount;
+            state.money += bonus;
+            state.metrics.adDoubleBonus = bonus;
+            state.metrics.adDoubleClaimed = true;
+            summaryX2PromptOpen = false;
+            PlayAnalytics.endOfDayX2Result(
+              day: epochDay,
+              result: 'earned',
+              bonus: bonus,
+            );
+          }
+        case RewardedAdResult.dismissed:
+          summaryX2PromptOpen = true;
+          summaryX2Notice = summaryX2DismissedNotice;
+          PlayAnalytics.endOfDayX2Result(
+            day: epochDay,
+            result: 'dismissed',
+            bonus: 0,
+          );
+        case RewardedAdResult.unavailable:
+          summaryX2PromptOpen = true;
+          summaryX2Notice = summaryX2UnavailableNotice;
+          PlayAnalytics.endOfDayX2Result(
+            day: epochDay,
+            result: 'unavailable',
+            bonus: 0,
+          );
+      }
+      return result;
+    } catch (_) {
+      if (_disposed ||
+          epoch != _sessionEpoch ||
+          !identical(state, beforeState) ||
+          state.phase != DayPhase.summary ||
+          state.day != epochDay) {
+        return RewardedAdResult.unavailable;
+      }
+      summaryX2PromptOpen = true;
+      summaryX2Notice = summaryX2UnavailableNotice;
+      PlayAnalytics.endOfDayX2Result(
+        day: epochDay,
+        result: 'unavailable',
+        bonus: 0,
+      );
+      return RewardedAdResult.unavailable;
+    } finally {
+      if (!_disposed && epoch == _sessionEpoch) {
+        summaryX2InFlight = false;
+      }
+      if (!_disposed) {
+        _changed();
+      }
+    }
+  }
+
+  void declineSummaryX2Ad() {
+    if (summaryX2InFlight) return;
+    summaryX2PromptOpen = false;
+    summaryX2Notice = null;
+    PlayAnalytics.endOfDayX2Result(
+      day: state.day,
+      result: 'declined',
+      bonus: 0,
+    );
+    sounds.effect('popup_close');
+    _changed();
+  }
+
+  Future<void> watchMandatoryAd() async {
+    if (_disposed || mandatoryAdInFlight) return;
+    final epoch = _sessionEpoch;
+    final beforeState = state;
+    final epochDay = state.day;
+    mandatoryAdInFlight = true;
+    mandatoryAdNotice = null;
+    _changed();
+    PlayAnalytics.mandatoryAdGate(day: epochDay, stage: 'watch_tap');
+    var notified = false;
+    try {
+      RewardedAdResult result;
+      try {
+        result = await _ads.showMandatoryAd();
+      } catch (_) {
+        result = RewardedAdResult.unavailable;
+      }
+      if (_disposed ||
+          epoch != _sessionEpoch ||
+          !identical(state, beforeState) ||
+          state.phase != DayPhase.summary ||
+          state.day != epochDay) {
+        return;
+      }
+      switch (result) {
+        case RewardedAdResult.earned:
+          state.lastMandatoryAdDay = state.day;
+          mandatoryAdPromptOpen = false;
+          mandatoryAdFallbackReady = false;
+          mandatoryAdNotice = null;
+          PlayAnalytics.mandatoryAdGate(day: state.day, stage: 'earned');
+          if (!_disposed && epoch == _sessionEpoch) {
+            mandatoryAdInFlight = false;
+          }
+          startNextDay();
+          notified = true;
+        case RewardedAdResult.dismissed:
+          mandatoryAdPromptOpen = true;
+          mandatoryAdNotice = mandatoryAdDismissedNotice;
+          PlayAnalytics.mandatoryAdGate(day: state.day, stage: 'dismissed');
+        case RewardedAdResult.unavailable:
+          mandatoryAdPromptOpen = true;
+          mandatoryAdFallbackReady = true;
+          mandatoryAdNotice = mandatoryAdUnavailableNotice;
+          PlayAnalytics.mandatoryAdGate(day: state.day, stage: 'unavailable');
+      }
+    } finally {
+      if (!_disposed && epoch == _sessionEpoch) {
+        mandatoryAdInFlight = false;
+      }
+      if (!_disposed && !notified) {
+        _changed();
+      }
+    }
+  }
+
+  void continuePastUnavailableMandatoryAd() {
+    if (!mandatoryAdFallbackReady || mandatoryAdInFlight) return;
+    state.lastMandatoryAdDay = state.day;
+    mandatoryAdPromptOpen = false;
+    mandatoryAdFallbackReady = false;
+    mandatoryAdNotice = null;
+    PlayAnalytics.mandatoryAdGate(day: state.day, stage: 'fallback_continue');
+    startNextDay();
   }
 
   /// "Thiếu N Pha lê" popup (S4b), over any buy popup.
@@ -5961,6 +6184,16 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
       _pushPopup(const NotebookPopup());
     }
     if (ending) considerInstallOffer();
+    summaryX2Notice = null;
+    summaryX2InFlight = false;
+    if (canOfferSummaryX2) {
+      if (!summaryX2PromptOpen || ending) {
+        summaryX2PromptOpen = true;
+        PlayAnalytics.endOfDayX2Prompt(day: state.day, bonus: summaryX2Amount);
+      }
+    } else {
+      summaryX2PromptOpen = false;
+    }
   }
 
   /// Upgrade upkeep + staff wages included in today's fixed costs.
@@ -6034,6 +6267,15 @@ class ShopSession extends ChangeNotifier implements NoticeAccount {
   /// "Sang ngày mới": freshness tick, next day, market.
   void startNextDay() {
     if (state.phase != DayPhase.summary) return;
+    if (needsMandatory5DayAd) {
+      mandatoryAdPromptOpen = true;
+      mandatoryAdFallbackReady = false;
+      mandatoryAdNotice = null;
+      PlayAnalytics.mandatoryAdGate(day: state.day, stage: 'shown');
+      sounds.effect('popup_open');
+      _changed();
+      return;
+    }
     if (strayCatOffer) chooseStrayCat(false);
     rememberDayRevenue(this);
     applyMorningEvent(this);
