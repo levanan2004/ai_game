@@ -97,15 +97,17 @@ async function flaggedOf(db, uids) {
 }
 
 /** Adds [reasons] to cheat_flags/{uid} (kept, never removed here). */
-async function flag(db, uid, reasons, details, now) {
+async function flag(db, uid, reasons, details, now, tx = null) {
   const ref = db.doc(`cheat_flags/${uid}`);
-  const old = await ref.get();
+  const old = await (tx ? tx.get(ref) : ref.get());
   const d = old.exists ? old.data() : {};
   const all = [...new Set([...(d.reasons || []), ...reasons])];
-  await ref.set({
+  const patch = {
     flagged: true, reasons: all, firstAt: d.firstAt || now, at: now,
     details: { ...(d.details || {}), ...(details || {}) },
-  });
+  };
+  if (tx) tx.set(ref, patch);
+  else await ref.set(patch);
   return all;
 }
 

@@ -78,9 +78,102 @@ test('guard: a hacked save is reverted to the one before and the account flagged
   db.seed('wallets/u/ledger/x', { type: 'exchange', coins: 1e9, at: sec(500) });
   assert.equal((await G.serverCoins(db, 'u', sec(450), {})).sum, 6e9);
   const rich = { day: 3, money: 600000 + 6e9 };
+  db.seed('users/v', { progress: { day: 2, money: 0 } });
   assert.equal((await G.guard({ db, uid: 'v', before: null, after: { progress: { day: 2, money: 0 } }, now: T0, th: TH, authCreated: OLD })).ok, true);
   db.seed('mails/v', { target: 'v', createdAt: sec(500), rewards: { items: [{ kind: 'coins', amount: 6e9 }] } });
+  db.seed('users/v', { progress: rich });
   assert.equal((await G.guard({ db, uid: 'v', before: null, after: { progress: rich }, now: sec(600), th: TH, authCreated: OLD })).ok, true);
+});
+
+test('regression: two invalid first saves never alternate or create a guard checkpoint', async () => {
+  const db = new FakeFirestore();
+  const before = { progress: { day: 9, money: 9e9 } };
+  const after = { progress: { day: 9, money: 9e9 + 1 } };
+  db.seed('users/u', after);
+  let pending = [{ before, after }];
+  let invocations = 0;
+  // Model write-trigger delivery, including duplicate delivery. Only changes
+  // to users/u may enqueue a new trigger; stop after 10 to expose a loop.
+  pending.push({ before, after });
+  while (pending.length && invocations < 10) {
+    const event = pending.shift();
+    const old = structuredClone(db.read('users/u'));
+    const r = await G.guard({ db, uid: 'u', ...event, now: sec(invocations++), authCreated: OLD });
+    assert.equal(r.ok, false);
+    assert.equal(r.reverted, false);
+    const current = structuredClone(db.read('users/u'));
+    if (JSON.stringify(current) !== JSON.stringify(old)) pending.push({ before: old, after: current });
+  }
+  assert.equal(invocations, 2);
+  assert.equal(pending.length, 0);
+  assert.deepEqual(db.read('users/u'), after);
+  assert.equal(db.read('cheat_flags/u').flagged, true);
+  assert.equal(db.read('save_guard/u'), undefined);
+  assert.equal(db.log.filter(([kind, path]) => kind === 'update' && path === 'users/u').length, 0);
+});
+
+test('two invalid resets do not overwrite the last accepted guard checkpoint', async () => {
+  const db = new FakeFirestore();
+  const checkpoint = { day: 20, money: 1000, at: T0, seen: {} };
+  const before = { progress: { day: 9, money: 9e9 } };
+  const after = { progress: { day: 8, money: 9e9 + 1 } };
+  db.seed('save_guard/u', checkpoint);
+  db.seed('users/u', after);
+  const r = await G.guard({ db, uid: 'u', before, after, now: sec(400), authCreated: OLD });
+  assert.equal(r.reverted, false);
+  assert.deepEqual(db.read('save_guard/u'), checkpoint);
+  assert.deepEqual(db.read('users/u'), after);
+  assert.equal(db.log.some(([, path]) => path === 'save_guard/u'), false);
+});
+
+test('duplicate and stale rejected events cannot restore an invalid save after a valid rollback', async () => {
+  const db = new FakeFirestore();
+  const before = { progress: { day: 2, money: 600000 } };
+  const after = { progress: { day: 3, money: 9e12 } };
+  db.seed('users/u', after);
+  assert.equal((await G.guard({ db, uid: 'u', before, after, now: T0, authCreated: OLD })).reverted, true);
+  const count = db.log.length;
+  assert.equal((await G.guard({ db, uid: 'u', before, after, now: sec(1), authCreated: OLD })).skipped, 'stale');
+  assert.equal(db.log.length, count);
+  // Deliver the rollback event too: the restored save passes, ending the chain.
+  assert.equal((await G.guard({ db, uid: 'u', before: after, after: before, now: sec(2), authCreated: OLD })).ok, true);
+  assert.deepEqual(db.read('users/u'), before);
+  assert.equal(db.read('save_guard/u').money, 600000);
+});
+
+test('an old trigger neither overwrites nor accepts a newer live save', async () => {
+  const db = new FakeFirestore();
+  const before = { progress: { day: 2, money: 600000 } };
+  const after = { progress: { day: 3, money: 9e12 } };
+  const newer = { progress: { day: 4, money: 700000 } };
+  db.seed('users/u', newer);
+  let calls = 0;
+  const r = await G.guard({ db, uid: 'u', before, after, now: T0, authCreated: async () => { calls++; return OLD(); } });
+  assert.equal(r.skipped, 'stale');
+  assert.equal(calls, 0);
+  assert.deepEqual(db.read('users/u'), newer);
+  assert.deepEqual(db.log, []);
+});
+
+test('metadata-only writes do not query Firestore or Auth again', async () => {
+  const progress = { day: 3, money: 600000 };
+  const fail = () => { throw new Error('unexpected read'); };
+  const r = await G.guard({ db: { doc: fail }, uid: 'u',
+    before: { progress, joinedAt: null }, after: { progress: { ...progress }, joinedAt: T0 },
+    now: T0, authCreated: fail });
+  assert.equal(r.skipped, 'unchanged');
+});
+
+test('an already-flagged account is still checked; flagging never disables anti-cheat', async () => {
+  const db = new FakeFirestore();
+  const before = { progress: { day: 2, money: 600000 } };
+  const after = { progress: { day: 3, money: 9e12 } };
+  db.seed('cheat_flags/u', { flagged: true, reasons: ['stars_day'], firstAt: T0 });
+  db.seed('users/u', after);
+  const r = await G.guard({ db, uid: 'u', before, after, now: sec(400), authCreated: OLD });
+  assert.equal(r.reverted, true);
+  assert.deepEqual(db.read('cheat_flags/u').reasons, ['stars_day', 'coins_total']);
+  assert.deepEqual(db.read('users/u'), before);
 });
 
 test('first save / new game: the game day is capped by real time since the account was made', async () => {

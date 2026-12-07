@@ -17,14 +17,16 @@
 //     progress counts once more (xu earned before the day ends).
 //   * no game day in the save with more than maxReviewsPerGameDay reviews or
 //     maxStarsPerGameDay stars.
-// A save over a limit is REVERTED (users/{uid}.progress back to the save
-// before it) and the account flagged (cheat_flags, anti_cheat.js): off both
+// A save over a limit is REVERTED only if the previous save passes the same
+// checks, and the account flagged (cheat_flags, anti_cheat.js): off both
 // boards, no season reward. The first save the server sees has no previous
 // one: it is only checked against the total ceiling (startCash + every game
 // day at the max rate + all known server xu), its game day capped by real
 // time since the account was made (Firebase Auth creation only, 200 s a day);
-// over it, the save is reverted (when there is one before) and flagged.
+// over it, the save is reverted only to a valid previous save and flagged.
+// Two invalid saves must never be restored back and forth by this trigger.
 
+const { isDeepStrictEqual } = require('node:util');
 const AC = require('./anti_cheat');
 const { toDate } = require('./payout');
 
@@ -157,36 +159,64 @@ function judgeSave(th, state, progress, now, extra, joinedAt = null) {
 async function guard({ db, uid, before, after, now, logger, authCreated, th = AC.thresholds() }) {
   const progress = after && after.progress;
   if (!th || !progress || typeof progress !== 'object') return { ok: true, reasons: [] };
+  // Profile/seat metadata writes must not repeat all anti-cheat queries.
+  if (before && isDeepStrictEqual(before.progress, progress)) {
+    return { ok: true, reasons: [], skipped: 'unchanged' };
+  }
   const ref = db.doc(`save_guard/${uid}`);
-  const snap = await ref.get();
-  const state = snap.exists ? snap.data() : null;
-  const since = state ? toDate(state.at) : null;
-  const coins = await serverCoins(db, uid, since, after, (state && state.seen) || {});
+  const userRef = db.doc(`users/${uid}`);
   // Account age: ONLY Firebase Auth's creation time (users/{uid}.joinedAt is
   // written by the app). No Auth time -> fail closed: the account counts as
   // made right now (a first save may then only be game day 1).
-  let joinedAt = null;
-  try {
-    joinedAt = authCreated ? toDate(await authCreated(uid)) : null;
-  } catch (e) {
-    if (logger) logger.warn('guardSave: no Auth creation time', { uid, error: String(e) });
+  let creation;
+  const creationTime = () => creation ||= (async () => {
+    try {
+      return (authCreated && toDate(await authCreated(uid))) || now;
+    } catch (e) {
+      if (logger) logger.warn('guardSave: no Auth creation time', { uid, error: String(e) });
+      return now;
+    }
+  })();
+  const out = await db.runTransaction(async (tx) => {
+    const [userSnap, snap] = await Promise.all([tx.get(userRef), tx.get(ref)]);
+    // Firestore events may arrive late, twice, or out of order. Reading the
+    // live save in this transaction also prevents overwriting a newer save
+    // that arrives while the check is running (Firestore retries the read).
+    if (!userSnap.exists || !isDeepStrictEqual(userSnap.data().progress, progress)) {
+      return { ok: true, reasons: [], skipped: 'stale' };
+    }
+    const user = userSnap.data();
+    const state = snap.exists ? snap.data() : null;
+    const since = state ? toDate(state.at) : null;
+    const seen = (state && state.seen) || {};
+    const coins = await serverCoins(db, uid, since, user, seen);
+    const joinedAt = await creationTime();
+    const r = judgeSave(th, state, progress, now, coins.sum, joinedAt);
+    if (r.ok) {
+      tx.set(ref, { ...r.state, seen: coins.seen });
+      return { ok: true, reasons: [] };
+    }
+    let reverted = false;
+    if (r.revert && before && before.progress && typeof before.progress === 'object') {
+      // The event's previous save is untrusted too. In particular, there may
+      // be no accepted save_guard state yet. Never restore an invalid save:
+      // that would trigger guardSave again and alternate the two bad saves.
+      const previousCoins = await serverCoins(db, uid, since, before, seen);
+      reverted = judgeSave(th, state, before.progress, now, previousCoins.sum, joinedAt).ok;
+    }
+    await AC.flag(db, uid, r.reasons, {
+      saveDay: progress.day || null, saveMoney: Number(progress.money) || 0, allowed: r.allowed,
+    }, now, tx);
+    // Rejected saves must not rewrite save_guard or trigger Season Pass.
+    if (reverted) tx.update(userRef, { progress: before.progress });
+    return { ok: false, reasons: r.reasons, reverted, allowed: r.allowed };
+  });
+  if (!out.ok) {
+    const { allowed, ...result } = out;
+    if (logger) logger.warn('save guard: account flagged', { uid, ...result, allowed });
+    return result;
   }
-  if (!joinedAt) joinedAt = now;
-  const r = judgeSave(th, state, progress, now, coins.sum, joinedAt);
-  if (r.state) await ref.set({ ...r.state, seen: r.ok ? coins.seen : ((state && state.seen) || {}) });
-  if (!r.reasons.length) return { ok: true, reasons: [] };
-  await AC.flag(db, uid, r.reasons, {
-    saveDay: progress.day || null, saveMoney: Number(progress.money) || 0, allowed: r.allowed,
-  }, now);
-  let reverted = false;
-  if (r.revert && before && before.progress && typeof before.progress === 'object') {
-    // Only progress: the rules let the app write a fixed set of keys, so no
-    // marker field is added. The next trigger sees the old save and passes.
-    await db.doc(`users/${uid}`).update({ progress: before.progress });
-    reverted = true;
-  }
-  if (logger) logger.warn('save guard: account flagged', { uid, reasons: r.reasons, allowed: r.allowed, reverted });
-  return { ok: false, reasons: r.reasons, reverted };
+  return out;
 }
 
 module.exports = { playAllowance, giftKey, maxDayByTime, coinsIn, serverCoins, badReviewDays, judgeSave, guard };

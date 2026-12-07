@@ -489,11 +489,61 @@ Thresholds: `assets/data/nguong_chong_hack.json` (Hà Phương), copied next to
 the functions by sync-economy.js. `cheat_flags/{uid}` (server only) marks an
 account: off Mị lực and Đánh giá, no season reward, NOT locked. Set by
 `guardSave` (xu gain over maxCoinsPerGameDay per game day + server-known xu,
-a game day over 60 reviews / 300 stars: the save is reverted) and by the
+a game day over 60 reviews / 300 stars: the save is reverted only if the
+previous save passes the same checks) and by the
 rating ingest (ratingSuspicion: >= 7 game days, >= 200 reviews, >= 95% five
 stars; a day > 60 reviews or < 200 s). Clear a false flag by deleting
 `cheat_flags/{uid}`. Mị lực counts only pets / pet items / pots the server
 sold or gave (charm.js serverOwned); xu-bought ones count 0.
+
+`guardSave` loop hotfix (2026-11-05): two invalid saves must never be
+restored back and forth. If neither save passes, flag the account and leave
+its current progress untouched for admin review. Rejected saves do not
+write `save_guard/{uid}`. Metadata-only writes are skipped; stale events
+cannot overwrite newer progress. Checking the live progress, updating the
+accepted checkpoint, flagging and restoring use a Firestore transaction.
+Existing flags are preserved, and a flagged account still gets checked.
+
+Validation: `npm test` in `functions/` (345 tests passed, including the
+two-invalid-save loop, duplicate/stale events and valid rollback).
+For containment followed by deployment, use the helper from the repository
+root. Its default mode only reads the deployed function metadata:
+
+```powershell
+powershell -NoProfile -File tool/repair_guard_save.ps1
+# Once billing is active, test -> remove old guardSave -> verify absent -> deploy:
+powershell -NoProfile -File tool/repair_guard_save.ps1 -Apply
+```
+
+Runtime verified on 2026-11-05 at 22:34 VN time: `guardSave` is ACTIVE,
+revision `guardsave-00003-nax`, source hash
+`45fa9d452fcbe62f6de78128b02d3ea1050ce443`. Eventarc trigger
+`guardsave-553848` targets this function and matches `users/{uid}` writes.
+After the initial deployment the service returned HTTP 429 before reaching
+the handler, despite passing its startup check. A temporary minimum of one
+instance and subsequent restoration to zero refreshed the function's managed
+Cloud Run revision. The exact platform cause of the scaling failure was not
+established; increasing the quota or permanent minimum was not required.
+Final configuration: min instances 0, max instances 10, CPU 0.1666.
+
+Verification window 22:32-22:34 VN: all 17 request logs returned HTTP 200,
+with no warnings, errors or save-guard rejections. Four real `save_guard`
+checkpoints were accepted during this window. A separate no-progress probe
+document was created and deleted to test Firestore-to-Eventarc delivery;
+its deletion was verified with HTTP 404. No player saves were edited by the
+diagnostic probe. Continue monitoring real saves and subsequent usage costs;
+a successful deployment/startup alone is insufficient evidence of recovery.
+
+The helper never changes billing settings or player data. It verifies actual
+removal (the CLI can exit 0 even when deletion failed), deploys only the patched
+function, and verifies ACTIVE state and a hash different from the known looping
+source. An identical patched hash is allowed when retrying a failed deployment.
+If billing is disabled, Google may reject both deployment and removal with
+HTTP 403; billing suspension alone does not permanently disable the old code.
+If deployment fails after removal, anti-cheat remains unavailable until
+restored. Re-run the helper to restore it. Check the `guardsave` revision and
+logs after deployment. Do not clear player flags or alter saves just to deploy
+this fix.
 
 `coinBuy` (wallet.js): xu pets and pet items are bought on the server (price
 off `save_guard/{uid}.money` + a fixed one-game-day headroom (tier by the
