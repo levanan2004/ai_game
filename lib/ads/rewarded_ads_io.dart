@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../logic/platform_flags.dart';
 import '../logic/play_analytics.dart';
 import '../logic/rewarded_ad.dart';
+import 'ad_consent.dart';
 import 'ad_launch.dart';
 import 'rewarded_ad_client.dart';
 
@@ -56,26 +58,32 @@ class _MobileRewardedAds implements RewardedAds {
   var _started = false;
   Future<void>? _starting;
 
-  @override
-  Future<void> start() {
-    if (_started || kIsWeb || !rewardedAdsOffered) {
-      return Future<void>.value();
-    }
-    return _starting ??= _doStart();
-  }
+  bool get _inWidgetTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
-  Future<void> _doStart() async {
-    try {
-      await MobileAds.instance.initialize();
-      _started = true;
-    } catch (_) {
-      _started = false;
+  @override
+  Future<void> start() async {
+    if (_started || kIsWeb || !rewardedAdsOffered || _inWidgetTest) return;
+    final pending = _starting;
+    if (pending != null) {
+      await pending;
       return;
-    } finally {
-      _starting = null;
     }
-    for (final kind in RewardedAdKind.values) {
-      _load(kind);
+    final done = Completer<void>();
+    _starting = done.future;
+    try {
+      await waitForAdConsent();
+      if (!_started) {
+        _started = true;
+        try {
+          await MobileAds.instance.initialize();
+        } catch (_) {
+          _started = false;
+          _starting = null;
+        }
+      }
+    } finally {
+      if (!done.isCompleted) done.complete();
     }
   }
 
@@ -124,6 +132,14 @@ class _MobileRewardedAds implements RewardedAds {
       _retryTimers.remove(kind);
       _load(kind);
     });
+  }
+
+  @override
+  Future<void> prepare(RewardedAdKind kind) async {
+    await start();
+    if (!_started) return;
+    _evictIfStale(kind);
+    _load(kind);
   }
 
   void _load(RewardedAdKind kind) {

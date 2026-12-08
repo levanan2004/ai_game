@@ -18,7 +18,7 @@ class _DefaultContractAds extends RewardedAds {
 }
 
 void main() {
-  test('iOS asks for tracking and then starts ads on the first open', () async {
+  test('iOS asks for tracking before the ads SDK may start', () async {
     final log = <String>[];
     await prepareMobileAds(
       ios: true,

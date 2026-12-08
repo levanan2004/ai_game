@@ -12,6 +12,9 @@ class _StubRewardedAds implements RewardedAds {
   void ensurePreloaded() {}
 
   @override
+  Future<void> prepare(RewardedAdKind kind) async {}
+
+  @override
   Future<RewardedAdResult> show(RewardedAdKind kind) async =>
       RewardedAdResult.unavailable;
 

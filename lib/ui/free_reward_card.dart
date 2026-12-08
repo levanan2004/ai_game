@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../ads/rewarded_ads.dart';
 import '../logic/format.dart';
 import '../logic/play_analytics.dart';
 import '../logic/rewarded_ad.dart';
@@ -11,7 +14,7 @@ import 'reward_bundle_view.dart' show PhaLeIcon;
 
 /// The two free rewards, opened from the Giỏ. Each button opens the watch
 /// popup for that kind.
-class FreeRewardPage extends StatelessWidget {
+class FreeRewardPage extends StatefulWidget {
   const FreeRewardPage({
     super.key,
     required this.session,
@@ -25,10 +28,25 @@ class FreeRewardPage extends StatelessWidget {
   static const _artAspect = 176 / 531;
 
   @override
+  State<FreeRewardPage> createState() => _FreeRewardPageState();
+}
+
+class _FreeRewardPageState extends State<FreeRewardPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Request both rewards when this page opens, not at app launch.
+    unawaited(rewardedAds.prepare(RewardedAdKind.xu));
+    unawaited(rewardedAds.prepare(RewardedAdKind.phaLe));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final session = widget.session;
+    final onClose = widget.onClose;
     PlayAnalytics.rewardedEntrySeen(RewardedAdKind.xu.name, place: 'home');
     PlayAnalytics.rewardedEntrySeen(RewardedAdKind.phaLe.name, place: 'home');
-    final height = width * _artAspect;
+    final height = FreeRewardPage.width * FreeRewardPage._artAspect;
     return Stack(
       children: [
         Positioned.fill(
@@ -42,7 +60,7 @@ class FreeRewardPage extends StatelessWidget {
         Center(
           child: SizedBox(
             key: const Key('free-reward-page'),
-            width: width,
+            width: FreeRewardPage.width,
             height: height,
             child: Stack(
               children: [
@@ -91,12 +109,12 @@ class FreeRewardPage extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Positioned(
-      left: width * left,
-      right: width * right,
+      left: FreeRewardPage.width * left,
+      right: FreeRewardPage.width * right,
       // Sit on the bright face of the pill. The measured green includes the
       // dark bottom rim, which pulled the label down.
-      top: width * _artAspect * 0.42,
-      bottom: width * _artAspect * 0.075,
+      top: FreeRewardPage.width * FreeRewardPage._artAspect * 0.42,
+      bottom: FreeRewardPage.width * FreeRewardPage._artAspect * 0.075,
       child: GestureDetector(
         key: key,
         onTap: onTap,

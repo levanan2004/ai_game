@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../ads/rewarded_ads.dart';
@@ -33,7 +35,10 @@ class _RewardedAdSheetState extends State<RewardedAdSheet> {
   void initState() {
     super.initState();
     final kind = s.rewardedAd;
-    if (kind != null) PlayAnalytics.rewardedSheet(kind.name);
+    if (kind != null) {
+      PlayAnalytics.rewardedSheet(kind.name);
+      unawaited(rewardedAds.prepare(kind));
+    }
     _load();
   }
 

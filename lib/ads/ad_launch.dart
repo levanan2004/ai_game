@@ -38,8 +38,9 @@ String androidRewardedUnit({
       };
 
 /// App Review order: the app is active, the first screen has been visible,
-/// iOS tracking permission is requested, and only then the ads SDK starts.
-/// There is no install-day wait: a rewarded ad can load on the first open.
+/// and iOS tracking permission is requested before [startSdk]. Launch passes
+/// an empty [startSdk]; an ad is requested only after the player opens a
+/// reward screen.
 Future<void> prepareMobileAds({
   required bool ios,
   required Future<void> Function() waitUntilActive,
