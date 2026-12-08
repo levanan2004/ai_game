@@ -6,6 +6,9 @@ class _StubRewardedAds implements RewardedAds {
   Future<void> start() async {}
 
   @override
+  Future<void> prepare(RewardedAdKind kind) async {}
+
+  @override
   Future<RewardedAdResult> show(RewardedAdKind kind) async =>
       RewardedAdResult.unavailable;
 }

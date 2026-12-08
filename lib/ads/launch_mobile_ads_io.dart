@@ -4,22 +4,24 @@ import 'package:app_tracking_transparency/app_tracking_transparency.dart';
 import 'package:flutter/widgets.dart';
 
 import '../logic/platform_flags.dart';
+import 'ad_consent.dart';
 import 'ad_launch.dart';
-import 'rewarded_ads.dart';
 
 var _launchStarted = false;
 
-/// After the first screen is up: on iOS, ask for tracking permission, then
-/// start the ads SDK so a rewarded ad can load.
+/// After the first screen is up, ask for tracking permission on iOS.
+/// No ad is requested until the player opens a reward screen.
 Future<void> launchMobileAds() async {
   if (_launchStarted || !rewardedAdsOffered) return;
   _launchStarted = true;
-  await prepareMobileAds(
+  final pending = prepareMobileAds(
     ios: isIosApp,
     waitUntilActive: waitUntilAppActive,
     requestTracking: requestIosTracking,
-    startSdk: rewardedAds.start,
+    startSdk: () async {},
   );
+  armAdConsent(pending);
+  await pending;
 }
 
 /// Resolves once the app is in the foreground. The system dialog does not
